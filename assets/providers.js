@@ -1,0 +1,8 @@
+const manifestUrls = [
+  "https://st.111477.xyz/config/aHR0cHM6Ly9hLjExMTQ3Ny54eXov/manifest.json",
+  null,
+  "https://hd.plavio.site/manifest.json",
+  "https://mc.masoko.net/%7B%22multi%22%3A%22on%22%2C%22en%22%3A%22on%22%2C%22mediaFlowProxyUrl%22%3A%22%22%2C%22mediaFlowProxyPassword%22%3A%22%22%7D/manifest.json",
+  "https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAiLCJzb3J0IjoiZGVzYyIsImNhdGFsb2dzIjoiIn0/manifest.json",
+  "https://yastream.tamthai.de/eyJjYXRhbG9ncyI6WyJraXNza2guc2VyaWVzLktvcmVhbiIsIm9uZXRvdWNodHYuc2VyaWVzLktvcmVhbiIsImtpc3NraC5zZXJpZXMuU2VhcmNoIiwia2lzc2toLm1vdmllLlNlYXJjaCIsIm9uZXRvdWNodHYuc2VyaWVzLlNlYXJjaCIsImFzaWFudHYuc2VyaWVzLlNlYXJjaCIsImFzaWFudHYubW92aWUuU2VhcmNoIiwia2lzc2JhZS5zZXJpZXMuU2VhcmNoIiwia2lzc2JhZS5tb3ZpZS5TZWFyY2giLCJpZHJhbWEuc2VyaWVzLmlEcmFtYSIsImlkcmFtYS5zZXJpZXMuU2VhcmNoIl0sImNhdGFsb2ciOlsia2lzc2toIiwib25ldG91Y2h0diJdLCJzdHJlYW0iOlsia2lzc2toIiwib25ldG91Y2h0diIsImFzaWFudHYiLCJraXNzYmFlIiwibWt2ZHJhbWEiXSwibnNmdyI6dHJ1ZSwiaW5mbyI6ZmFsc2UsIm1ldGEiOnRydWUsInBvc3RlciI6InJwZGIiLCJwb3N0ZXJVcmwiOiIiLCJtZnBVcmwiOiIiLCJ0YktleSI6IiIsIm1mcFBhc3MiOiIifQ/manifest.json"
+]

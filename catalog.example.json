@@ -1,0 +1,12 @@
+{
+  "series": [
+    {
+      "title": "My Series",
+      "poster": "https://example.com/cover.jpg",
+      "episodes": [
+        {"title": "Pilot", "url": "./My%20Series/01.mp4"},
+        {"title": "Finale", "url": "./My%20Series/02.mp4"}
+      ]
+    }
+  ]
+}

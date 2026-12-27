@@ -1,0 +1,330 @@
+const $ = selector => document.querySelector(selector)
+const main = $('main')
+const modal = $('dialog')
+const paths = {
+  Home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',
+  Library:'M5 3H19V21L12 16L5 21Z',
+  Downloads:'M12 3V15M6 10L12 16L18 10M3 17V21H21V17',
+  Series:'M2 7H22V21H2ZM8 2L12 7L16 2',
+  Search:'M17 17L22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10',
+  Sources:'M2 7H8M13 7H22M2 17H14M19 17H22M8 4H13V10H8ZM14 14H19V20H14Z',
+  Play:'M6 3L21 12L6 21Z',
+  Plus:'M12 4V20M4 12H20',
+  Added:'M3 13L9 19L21 5'
+}
+function el(tag, parent, text, className) {
+  const node = document.createElement(tag)
+  if (className) node.className = className
+  if (text) node.textContent = text
+  if (parent) parent.append(node)
+  return node
+}
+function icon(button, name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg')
+  svg.setAttribute('viewBox','0 0 24 24')
+  const path = document.createElementNS(svg.namespaceURI,'path')
+  path.setAttribute('d',paths[name])
+  svg.append(path)
+  button.prepend(svg)
+}
+function button(parent, label, action, style, symbol) {
+  const item = el('button', parent, label, style)
+  item.onclick = action
+  if (symbol) icon(item, symbol)
+  item.setAttribute('aria-label', label || symbol)
+  return item
+}
+const read = key => JSON.parse(localStorage.getItem(key) || '[]')
+const write = (key,value) => localStorage.setItem(key, JSON.stringify(value))
+let catalog = read('catalog')
+let saved = read('saved')
+let jobs = read('jobs')
+let page = 'Home'
+let pending = ''
+let timer
+let discover = read('discover')
+let loading = false
+async function refreshTitles() {
+  if (loading) return
+  loading = true
+  const groups = await Promise.all(['movie','series'].map(async type=>{
+    const controller = new AbortController()
+    const timeout = setTimeout(()=>controller.abort(),15000)
+    try {
+      const response = await fetch('https://v3-cinemeta.strem.io/catalog/'+type+'/top.json',
+        {signal:controller.signal})
+      if (!response.ok) throw Error()
+      const data = await response.json()
+      const titles = data.metas.filter(item=>item.name && valid(item.poster)).map(item=>({
+        title:item.name, type, id:item.imdb_id || item.id, poster:item.poster,
+        background:valid(item.background) ? item.background : '',
+        description:item.description, year:item.year, rating:item.imdbRating,
+        genre:item.genre, episodes:[]
+      }))
+      if (titles.length) return titles
+    } catch { /* Keep the last successful catalog during outages. */ }
+    return discover.filter(item=>item.type===type)
+  }))
+  discover = groups.flat()
+  loading = false
+  if (page==='Home') render(page)
+  else if ($('main input')) $('main input').oninput()
+  try { write('discover',discover) } catch { notify('Catalog cache full') }
+}
+function titles() {
+  const combined = discover.slice()
+  const extras = []
+  for (const local of catalog) {
+    const matches = combined.filter(item=>local.imdbId ? item.id===local.imdbId :
+      item.title.toLowerCase()===local.title.toLowerCase())
+    if (matches.length===1) {
+      const match = matches[0]
+      combined[combined.indexOf(match)] = {...match,episodes:local.episodes,poster:local.poster || match.poster}
+    } else extras.push(local)
+  }
+  return extras.concat(combined)
+}
+function summary(show) {
+  const kind = {movie:'Movie',series:'Series',tv:'Live TV',other:'Video'}[show.type] || 'Series'
+  return [kind,show.year,show.rating && '★ '+show.rating,
+    show.genre?.[0]].filter(Boolean).join('  ·  ')
+}
+function notify(text) {
+  clearTimeout(timer)
+  const toast = $('output')
+  document.body.append(toast)
+  toast.hidden = false
+  toast.textContent = text
+  timer = setTimeout(() => toast.hidden = true, 3500)
+}
+function popup(title) {
+  stopSelection()
+  modal.replaceChildren()
+  modal.scrollTop=0
+  button(modal,'Close',()=>modal.close()).style.width = 'auto'
+  el('h2',modal,title)
+  if (!modal.open) modal.showModal()
+}
+modal.onclose = () => {
+  if (modal.open) return
+  stopSelection()
+  modal.replaceChildren()
+}
+function sources() {
+  popup('Sources')
+  addonSettings(modal)
+  el('h2',modal,'Personal catalog')
+  el('p',modal,'Enter the HTTPS link to your catalog JSON. Refresh after adding new episodes.')
+  const input = el('input',modal)
+  input.type = 'url'
+  input.placeholder = 'https://example.com/catalog.json'
+  input.value = localStorage.address || ''
+  const message = el('p',modal)
+  const connect = button(modal,'Load catalog', async () => {
+    if (pending) return
+    if (!valid(input.value)) {
+      message.textContent = 'Enter a valid HTTPS URL.'
+      return
+    }
+    pending = input.value
+    connect.disabled = true
+    message.textContent = 'Loading…'
+    if (window.Android) return Android.catalog(pending)
+    try {
+      const response = await fetch(pending)
+      receive(response.ok ? await response.text() : '')
+    } catch { receive('') }
+  },'primary')
+  connect.id = 'connect'
+  message.id = 'result'
+}
+function valid(value) {
+  try { return new URL(value).protocol === 'https:' } catch { return false }
+}
+function receive(raw) {
+  try {
+    const list = JSON.parse(raw).series
+    if (!Array.isArray(list) || !list.length) throw Error()
+    const clean = list.map(show => {
+      if (!show.title?.trim() || !show.episodes?.length) throw Error()
+      const episodes = show.episodes.map(ep => {
+        const url = new URL(ep.url,pending)
+        if (!ep.url || !valid(url.href) || /\.(m3u8|mpd)$/i.test(url.pathname)) throw Error()
+        return {title:String(ep.title || ''),url:url.href}
+      })
+      return {title:show.title.trim(),imdbId:show.imdbId,poster:valid(show.poster) ? show.poster : '',episodes}
+    })
+    if (new Set(clean.map(s=>s.title)).size !== clean.length) throw Error()
+    write('catalog',clean)
+    catalog = clean
+    localStorage.address = pending
+    modal.close()
+    render('Home')
+  } catch {
+    if ($('#result')) $('#result').textContent = 'Could not load catalog. Check the link, series names and direct video URLs.'
+    else notify('Could not load catalog')
+  } finally {
+    pending = ''
+    if ($('#connect')) $('#connect').disabled = false
+  }
+}
+function bookmark(parent, show) {
+  const active = saved.includes(show.title)
+  button(parent, active ? 'Saved' : 'My list', () => {
+    saved = active ? saved.filter(name=>name!==show.title) : saved.concat(show.title)
+    write('saved',saved)
+    render(page)
+  },'secondary',active ? 'Added' : 'Plus')
+}
+function artwork(parent, show) {
+  const image = el('img',parent)
+  image.alt = ''
+  image.loading = parent.className==='hero' ? 'eager' : 'lazy'
+  if (parent.className==='hero' && show.background) {
+    image.onerror = () => { image.onerror=null; image.src=show.poster }
+    image.src = show.background
+  } else if (show.poster) image.src = show.poster
+}
+function row(parent,title,subtitle,action,show) {
+  const line = el('div',parent,'','row')
+  if (show) artwork(line,show)
+  const info = action ? button(line,title,action) : el('div',line,'','grow')
+  info.replaceChildren()
+  const labels = el('div',info)
+  el('b',labels,title)
+  el('small',labels,subtitle)
+  return line
+}
+function episodeName(show,i) {
+  return 'E'+String(i+1).padStart(3,'0')+' '+(show.episodes[i].title || 'Episode '+(i+1))
+}
+function details(show,playNow=true) {
+  popup(show.title)
+  const panel=el('section',modal)
+  autoPlay(panel,show,playNow)
+  if (show.background) el('img',modal,'','scene').src = show.background
+  el('p',modal,summary(show),'meta')
+  if (show.description) el('p',modal,show.description)
+}
+function queue(show,index) {
+  modal.close()
+  if (!window.Android) return notify('Install the Android APK to save files.')
+  let added = 0
+  let failed = 0
+  show.episodes.forEach((ep,i)=>{
+    if (index !== undefined && i !== index) return
+    const title = episodeName(show,i)
+    const old = jobs.find(job=>job.folder===show.title && job.title===title)
+    if (old && !['Failed','Missing'].includes(Android.status(old.id))) return
+    const id = Android.save(ep.url,show.title,title)
+    if (!id) { failed++; return }
+    jobs = jobs.filter(job=>job!==old)
+    jobs.push({id,title,folder:show.title})
+    write('jobs',jobs)
+    added++
+  })
+  render('Downloads')
+  notify(added+' queued'+(failed ? ' · '+failed+' failed' : added ? '' : ' · Already in downloads'))
+}
+function refresh() {
+  if (!window.Android || page!=='Downloads' || document.hidden) return
+  document.querySelectorAll('[data-job]').forEach(node=>{
+    const state = Android.status(node.dataset.job)
+    node.textContent = state
+    node.disabled = state!=='Saved'
+  })
+}
+function render(next) {
+  page = next
+  main.replaceChildren()
+  $('nav').replaceChildren()
+  for (const tab of ['Home','Series','Library','Downloads']) {
+    button($('nav'),tab,()=>render(tab),page===tab?'active':'',tab)
+  }
+  const list = titles()
+  if (page==='Home') {
+    if (!list.length) {
+      el('p',main,loading ? 'Loading movies and series…' : 'Could not reach Cinemeta.')
+      if (!loading) button(main,'Retry',refreshTitles,'primary')
+      return
+    }
+    const featured = list.find(item=>item.background) || list[0]
+    const hero = el('div',main,'','hero')
+    artwork(hero,featured)
+    el('small',hero,summary(featured))
+    el('h1',hero,featured.title)
+    const actions = el('div',hero,'','actions')
+    button(actions,'Play',()=>details(featured),'primary','Play')
+    bookmark(actions,featured)
+    function shelf(title,items) {
+      if (!items.length) return
+      el('h2',main,title)
+      const rail = el('div',main,'','rail')
+      for (const show of items) {
+        const tile = el('div',rail,'','tile')
+        const card = button(tile,show.title,()=>details(show),'card')
+        artwork(card,show)
+        card.prepend(card.lastChild)
+        button(tile,'i',()=>details(show,false),'info').setAttribute('aria-label','Details for '+show.title)
+      }
+    }
+    shelf('My sources',list.filter(show=>show.episodes.length))
+    shelf('Popular movies',list.filter(show=>show.type==='movie'))
+    shelf('Popular series',list.filter(show=>show.type==='series'))
+    el('h2',main,'Add-on catalogs')
+    for (const provider of providers.filter(item=>item.info.catalogs.length)) {
+      row(main,provider.info.name,'Browse catalogs',()=>browse(provider))
+    }
+    el('p',main,'Catalog by Cinemeta','meta')
+    if (!discover.length && !loading) button(main,'Retry Cinemeta',refreshTitles,'secondary')
+    return
+  }
+  el('h1',main,page==='Series'?'All series':page)
+  if (page==='Downloads') {
+    el('p',main,'Phone storage / Download / Reelora')
+    button(main,'Download a full series',()=>render('Series'),'primary','Series')
+    for (const job of jobs) {
+      const line = row(main,job.title,job.folder)
+      const status = button(line,'…',()=>Android.open(job.id),'secondary')
+      status.dataset.job = job.id
+    }
+    if (!jobs.length) el('h2',main,'No downloads yet')
+    refresh()
+    return
+  }
+  const input = el('input',main)
+  input.placeholder = 'Search by title'
+  const results = el('section',main)
+  input.oninput = () => {
+    results.replaceChildren()
+    for (const show of titles()) {
+      if (page==='Series' && show.type==='movie') continue
+      if (page==='Library' && !saved.includes(show.title)) continue
+      if (!show.title.toLowerCase().includes(input.value.toLowerCase())) continue
+      const count = show.episodes.length
+      const line = row(results,show.title,count ? count+' episodes' : summary(show),()=>details(show),show)
+      button(line,'i',()=>details(show,false),'info').setAttribute('aria-label','Details for '+show.title)
+      if (page==='Series' && count) button(line,'All',()=>queue(show),'secondary','Downloads')
+      else bookmark(line,show)
+    }
+    if (!results.children.length) el('p',results,'No titles here yet.')
+  }
+  input.oninput()
+  if (page==='Search') input.focus()
+  button(main,'Sources',sources,'secondary','Sources')
+}
+function back() {
+  if (modal.open) modal.close()
+  else if (page!=='Home') render('Home')
+  else return false
+  return true
+}
+icon($('#search'),'Search')
+icon($('#settings'),'Sources')
+$('#search').onclick = ()=>render('Search')
+$('#settings').onclick = sources
+setInterval(refresh,2500)
+providers.forEach(updateProvider)
+refreshTitles()
+window.addEventListener('online',refreshTitles)
+render(page)
