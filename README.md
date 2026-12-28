@@ -1,12 +1,18 @@
 # Reelora
 
-Reelora is an Android media player for movies and series. Browse a catalog, tap a title to play it, and pick up where you left off. Reelora selects a stream on your phone and retries automatically if playback fails.
+Reelora is an Android media player for movies and series. Browse a catalog, open a title, and play it in a full-screen landscape player. Reelora picks a stream on your phone and retries automatically if playback fails.
 
 **[Download Reelora for Android](https://github.com/Asadali03/Reelora/releases/latest/download/Reelora.apk)** · [All releases](https://github.com/Asadali03/Reelora/releases) · [Source ZIP](https://github.com/Asadali03/Reelora/releases/latest/download/Reelora-source.zip)
 
-**Android 10 or newer** · Version 1.4 · Public beta
+**Android 10 or newer** · Version 1.5 (build 7) · Public beta
 
 <img src="Reelora-preview.png" width="285" alt="Reelora home screen with a featured movie, Play and My list controls, and a row of popular movies">
+
+## Update from 1.4
+
+Already have Reelora 1.4? Download **Reelora.apk** and install it without uninstalling the old version. Version 1.5 uses the same package name and signing key as 1.4, so Android installs it as an update and keeps your profiles, My list, settings, reminders and watch progress on the device. If Android asks, tap **Update** (or **Install**).
+
+You can also open **Settings → About → Check for updates** inside the app to see whether a newer release is available.
 
 ## Install
 
@@ -18,31 +24,44 @@ Reelora is an Android media player for movies and series. Browse a catalog, tap 
 
 | Feature | How it works |
 | --- | --- |
+| Settings hub | Tap the gear for 12 sections: Account, Switch Profile, Watch party, Appearance, Layout, Content & Discovery, Playback, Integrations, Tracking, Notifications, Advanced and About. Search settings from the top of the hub. |
+| Profiles | Keep separate **My list** and watch progress for each person on the same device. Switch or create profiles in **Settings → Switch Profile**. |
+| Watch party | Create a party to get a 6-character code, or join a friend with theirs. Members who join are listed live, and playback follows the host's current title and episode. |
+| Appearance | Pick an accent colour (Reelora Red, Ocean Blue, Violet, Emerald, Amber), a background theme (Dark, OLED Black, Midnight, Charcoal) and a language for navigation and Settings labels (English, हिन्दी, اردو). |
+| Layout | Control the featured hero, Home rows, card size, cast portraits, trailer cards, episode images, HD preference, quality, playback attempts, bottom tabs and what a poster tap does. |
 | Browse and search | Explore popular movies and series from Cinemeta. Search loaded titles and browse supported add-on catalogs. |
-| See details | Tap the **i** on a poster for the description, rating, year, genre and available episodes. |
-| Play with one tap | Tap a poster. Reelora compares available HTTPS streams, gives preference to phone-friendly HD video and tries another option if playback fails. |
-| Watch a series | Start with the first available episode or choose a season and episode. After finishing an episode, reopen the show to continue with the next one. |
-| Change audio | Tap the video, then **Audio** on the right. Choose from the audio tracks your device can play. |
-| Change quality | Choose **Auto** for adaptive playback or select an available resolution in **Quality**. A single-resolution file offers only its original quality. |
-| Control playback | Pause, seek or resume in the Media3 player. It supports compatible MP4, WebM, MKV, HLS and DASH sources. |
-| Save favorites | Use **My list** and find saved titles in **Library**. The app keeps your list and watch progress on this device. |
-| Download a video | Use the download button for supported direct files. Check status in **Downloads** and open saved files in a video player. |
-| Save an entire series | For a personal catalog with direct episode links, select **Download all episodes**. Files go to `Download/Reelora/<series name>/`. |
+| Title details | Tap a poster for a full-height details page with backdrop, logo, metadata, **Play S1 E1**, cast portraits, trailer cards, season pills, episode cards with images and summaries, and show details. |
+| Play with one tap | The hero **Play** button (or posters, if you enable **Play immediately** in Layout) picks a stream automatically, preferring phone-friendly HD and trying other options if playback fails. |
+| Watch a series | Episodes load from Cinemeta. After finishing an episode, Reelora can auto-play the next one. |
+| Landscape player | Media3 ExoPlayer opens in landscape with a play/pause disc, seek bar, **Audio**, **Subtitles**, **Quality** and **Download** controls. |
+| Change audio and quality | Choose from the audio tracks and resolutions the selected stream provides. **Auto** uses adaptive playback when available. |
+| Save favorites | Use **My list** and find saved titles in **Library**. |
+| Download | Use the download button in the player or on episode cards. Files are saved through Android DownloadManager into `Download/Reelora`. For a personal catalog with direct episode links, **Download all** saves a whole series into its own folder. |
+| Tracking | Built-in tracking on this device powers Library and Continue Watching. Optionally connect Trakt (your own API app Client ID) to scrobble playback. **Continue watching** sets the resume threshold. |
+| Notifications | Save upcoming episodes with **Remind me** on a series page. Release alerts fire while the app is open; send a test notification from **Settings → Notifications**. |
+| Backup and restore | Create or paste a JSON backup in **Settings → Account** to move profiles, settings and watch progress to another device. |
+| In-app updates | **Settings → About → Check for updates** looks up the latest GitHub release and opens the APK download when a newer version exists. |
 
 ## Sources
 
-Open **Sources** at the top right to check or refresh providers. The public build includes 111477, PlavioHD, webstreamr-masoko, HdHub and yastream. For CNCVerse, select **Set up** and enter your own profile manifest. You can disconnect it on the same device.
+Open **Settings → Content & Discovery** (or the **Sources** button on Home) to check or refresh providers. The public build includes five preset providers: 111477, PlavioHD, webstreamr-masoko, HdHub and yastream. For CNCVerse, select **Set up** and enter your own profile manifest. You can disconnect it on the same device.
 
 Reelora gets posters and metadata from Cinemeta. Videos come from connected services or your own catalog. Availability, languages and quality vary by source, region and device. Use sources you have permission to access.
+
+Watch party uses public ntfy relays (`ntfy.envs.net`, with fallbacks) and a random party code; anyone with the code can see party activity, so share it only with friends. No account is needed.
 
 ### Connect your own videos
 
 1. Put each series in its own folder under a media directory. Use numbered filenames to set episode order.
 2. Run `node catalog.mjs <media-directory>` to create `catalog.json`. See the [example catalog](catalog.example.json).
-3. Serve the catalog and its files over HTTPS. In **Sources → Personal catalog**, enter the catalog URL and tap **Load catalog**.
+3. Serve the catalog and its files over HTTPS. In **Settings → Content & Discovery → Personal catalog**, enter the catalog URL and tap **Load catalog**.
 
 ## Build from source
 
-Use PowerShell, JDK 21, Android SDK Platform 34, Build Tools 34.0.0 and D8 from Build Tools 36.0.0. Set `ANDROID_HOME` to the SDK directory and run `./build.ps1` from the project root. The build downloads dependencies, creates a local debug key and writes `Reelora.apk`.
+Use PowerShell, JDK 21, Android SDK Platform 34, Build Tools 34.0.0 and D8 from Build Tools 36.0.0. Set `ANDROID_HOME` to the SDK directory and run `./build.ps1` from the project root. The build downloads dependencies, uses `build/debug.jks` for signing (creating a local key if none exists) and writes `Reelora.apk`.
 
-The public beta is debug-signed. Android requires the same signing key to update an existing installation. Playback on a physical Android device has yet to be verified.
+## Notes and limits
+
+- The public beta is debug-signed. Android only installs an update when the signing key matches the installed version, so keep your `build/debug.jks` safe for future releases. Do not commit the keystore.
+- Streams, languages, subtitles and resolutions depend on the provider and the selected file. Subtitles appear only when a stream includes subtitle tracks.
+- Playback, notifications and install-over-update flows on a physical Android device have yet to be verified by the maintainer; the web UI was tested in a desktop browser with a mocked Android bridge.

@@ -77,7 +77,8 @@ function addonSettings(parent) {
   }
   button(parent,'Refresh add-ons',()=>{
     providers.forEach(updateProvider)
-    sources()
+    if (settingsView) paintSettings()
+    else render(page)
   },'secondary')
 }
 
@@ -107,7 +108,8 @@ function configureProfile() {
     localStorage.cncProfile=url
     Object.assign(cnc,attempt)
     modal.close()
-    render(page)
+    if (settingsView) paintSettings()
+    else render(page)
   },'primary')
   if (cnc.manifest) button(modal,'Disconnect',()=>{
     localStorage.removeItem('cncProfile')
@@ -120,7 +122,7 @@ function browse(provider) {
   for (const catalog of provider.info.catalogs) {
     row(modal,catalog.name || catalog.id,catalog.type,()=>openCatalog(provider,catalog))
   }
-  button(modal,'All add-ons',sources,'secondary')
+  button(modal,'All add-ons',()=>openSettings('discovery'),'secondary')
 }
 
 function openCatalog(provider,catalog) {
@@ -148,7 +150,7 @@ function openCatalog(provider,catalog) {
         description:item.description,year:item.releaseInfo,rating:item.imdbRating,
         video:item.behaviorHints?.defaultVideoId,episodes:[]
       }
-      row(results,show.title,summary(show),()=>details(show),show)
+      row(results,show.title,summary(show),()=>details(show,!!pref('tapPlays')),show)
     }
     status.textContent = filtered.length ? '' : 'No titles found.'
     more.hidden = offset>=filtered.length && (!canPage || !items.length)
@@ -211,10 +213,21 @@ function candidate(stream) {
     if (['user-agent','referer','origin'].includes(key)) headers[key] = String(value)
   }
   let score = 0
-  if (/1080p?|full.?hd/i.test(label)) score+=50
-  else if (/720p?/i.test(label)) score+=34
-  else if (/2160|4k/i.test(label)) score+=20
-  else if (/480|360/i.test(label)) score-=15
+  if (pref('preferHd')) {
+    if (/1080p?|full.?hd/i.test(label)) score+=50
+    else if (/720p?/i.test(label)) score+=34
+    else if (/2160|4k/i.test(label)) score+=20
+    else if (/480|360/i.test(label)) score-=15
+  }
+  const wanted = pref('quality') || 'auto'
+  const wants1080 = wanted === '1080' && /1080p?|full.?hd/i.test(label)
+  const wants720 = wanted === '720' && /720p?/i.test(label)
+  const wants480 = wanted === '480' && /480|360/i.test(label)
+  if (wants1080) score+=20
+  else if (wants720) score+=20
+  else if (wants480) score+=20
+  else if (wanted === '720' && /1080p?/i.test(label)) score+=8
+  else if (wanted === '1080' && /720p?/i.test(label)) score+=8
   if (/\.(m3u8|mpd)$/.test(path)) score+=32
   if (/\.mp4$/.test(path)) score+=25
   if (/x264|h\.?264|avc/i.test(label)) score+=15
@@ -238,17 +251,26 @@ function stopSelection() {
 function playbackEvent(id,event,position) {
   const session = currentPlayback
   if (!session || session.id!==id || !session.panel.isConnected) return
+  if (event==='download') {
+    if (session.choice?.downloadable && !session.personal) {
+      queue({title:session.show.title,episodes:[{title:session.episode.title || session.episode.label || session.show.title,url:session.choice.url}]},0)
+    } else toast('Download is not available for this stream')
+    return
+  }
+  if (event==='duration') { session.duration=position; return }
   if (position>0) session.position=position
-  if (event==='progress' || event==='playing' || event==='closed') {
+  if (pref('rememberPosition') && (event==='progress' || event==='playing' || event==='closed')) {
     write(session.key,{episode:session.episode.id,position:session.position})
   }
   if (event==='playing') {
     clearTimeout(session.timer)
     session.status.textContent='Playing'
     session.download.hidden = !session.choice.downloadable || session.personal
+    partyBroadcast('playing',session)
+    trackPlayback('playing',session)
     return
   }
-  if (event==='progress') return
+  if (event==='progress') { partyBroadcast('progress',session); return }
   clearTimeout(session.timer)
   session.id=null
   session.video.hidden=true
@@ -258,57 +280,72 @@ function playbackEvent(id,event,position) {
     return
   }
   if (event==='completed') {
-    write(session.key,{episode:session.next?.id || session.episode.id,position:0})
+    trackPlayback('completed',session)
+    partyBroadcast('completed',session)
+    if (pref('autoPlayNext') && session.next && session.playNext) {
+      if (pref('rememberPosition')) write(session.key,{episode:session.next.id,position:0})
+      session.playNext()
+      return
+    }
+    if (pref('rememberPosition')) write(session.key,{episode:session.next?.id || session.episode.id,position:0})
+    session.position=0
     session.status.textContent='Finished'
-  } else session.status.textContent='Playback stopped'
+  } else {
+    session.status.textContent='Playback stopped'
+    trackPlayback('closed',session)
+    partyBroadcast('closed',session)
+  }
   session.retry.textContent=event==='completed' ? 'Play again' : 'Resume'
   session.retry.hidden=false
 }
 
-function startPlayback(panel,show,episode,next) {
+function startPlayback(panel,show,episode,next,options={}) {
   stopSelection()
   panel.replaceChildren()
   const key = 'watch:'+(show.id || show.title)
-  const previous = read(key)
+  const previous = pref('rememberPosition') ? read(key) : {}
   const personal = Boolean(episode.url)
-  const options = []
+  const candidates = []
   const seen = new Set()
   const status = el('p',panel,'Finding the best stream…','meta')
   const video = el('video',panel)
   video.controls=true
   video.playsInline=true
   video.hidden=true
-  const retry = button(panel,'Retry',()=>startPlayback(panel,show,episode,next),'primary','Play')
+  const retry = button(panel,'Retry',()=>startPlayback(panel,show,episode,next,{...options,startPos:session.position}),'primary','Play')
   retry.hidden=true
   const download = button(panel,'Download',()=>{
-    queue({title:show.title,episodes:[{title:episode.label || show.title,url:session.choice.url}]},0)
+    queue({title:show.title,episodes:[{title:episode.title || episode.label || show.title,url:session.choice.url}]},0)
   },'secondary','Downloads')
   download.hidden=true
   const session = {
-    key,episode,next,panel,status,video,retry,download,personal,advance,
-    position:previous.episode===episode.id ? previous.position || 0 : 0
+    key,show,episode,next,panel,status,video,retry,download,personal,advance,
+    playNext:options.playNext || null,
+    duration:0,
+    position:options.startPos!==undefined ? options.startPos : (previous.episode===episode.id ? previous.position || 0 : 0)
   }
   currentPlayback=session
   const matches = personal ? [] : providers.filter(provider=>supports(provider,'stream',show.type,episode.id))
   let outstanding=matches.length
   let tries=0
   function active() {
-    return currentPlayback===session && panel.isConnected && modal.open
+    return currentPlayback===session && panel.isConnected
   }
   function advance() {
     if (!active() || session.id) return
     clearTimeout(session.timer)
-    if (tries>=6 || (!options.length && !outstanding)) {
+    const limit = Number(pref('maxTries')) || 6
+    if (tries>=limit || (!candidates.length && !outstanding)) {
       status.textContent='Playback unavailable. Try again later.'
       retry.hidden=false
       return
     }
-    if (!options.length) {
+    if (!candidates.length) {
       status.textContent='Checking availability…'
       return
     }
-    options.sort((a,b)=>b.score-a.score)
-    const choice=options.shift()
+    candidates.sort((a,b)=>b.score-a.score)
+    const choice=candidates.shift()
     session.choice=choice
     const id=++attemptNumber
     session.id=id
@@ -319,6 +356,7 @@ function startPlayback(panel,show,episode,next) {
     }
     video.hidden=false
     video.onloadedmetadata=()=>{
+      session.duration=video.duration || 0
       if (session.position && session.position<video.duration*1000) video.currentTime=session.position/1000
     }
     video.onplaying=()=>playbackEvent(id,'playing',video.currentTime*1000)
@@ -335,7 +373,7 @@ function startPlayback(panel,show,episode,next) {
     })
   }
   if (personal) {
-    options.push({url:episode.url,headers:{}})
+    candidates.push({url:episode.url,headers:{},score:0,downloadable:false})
     advance()
     return
   }
@@ -347,79 +385,16 @@ function startPlayback(panel,show,episode,next) {
         const item=candidate(stream)
         if (!item || seen.has(item.url)) continue
         seen.add(item.url)
-        options.push(item)
+        candidates.push(item)
       }
     }).catch(()=>{}).finally(()=>{
       outstanding--
       if (!active() || session.id || !retry.hidden) return
       if (!outstanding || tries) advance()
-      else if (options.length && !session.timer) {
+      else if (candidates.length && !session.timer) {
         // Allow other providers a short window to return a better match.
         session.timer=setTimeout(advance,900)
       }
     })
   }
-}
-
-async function autoPlay(parent,show,playNow) {
-  const panel=el('div',parent,'','player-panel')
-  const personal=show.episodes.length>0
-  const previous=read('watch:'+(show.id || show.title))
-  let episodes=[]
-  if (personal) {
-    episodes=show.episodes.map((ep,index)=>({...ep,id:String(index),label:episodeName(show,index),season:1}))
-  } else if (show.video || show.type==='movie' || show.type==='tv') {
-    episodes=[{id:show.video || show.id}]
-  } else {
-    el('p',panel,'Loading episodes…','meta')
-    try {
-      const provider=providers[show.provider] || cinemeta
-      const {meta}=await resource(provider,'meta',show.type,show.id)
-      if (!parent.isConnected) return
-      episodes=(meta.videos || []).filter(video=>video.id && (!video.released || !(Date.parse(video.released)>Date.now())))
-        .map((video,index)=>({
-          id:video.id,season:Number(video.season ?? 1),number:Number(video.episode ?? index+1),
-          title:video.title || video.name || 'Episode'
-        }))
-      episodes.sort((a,b)=>(a.season || Infinity)-(b.season || Infinity) || a.number-b.number)
-      for (const episode of episodes) episode.label='S'+episode.season+' E'+episode.number+' · '+episode.title
-      if (!episodes.length) episodes=[{id:meta.behaviorHints?.defaultVideoId || show.id}]
-    } catch {
-      if (!parent.isConnected) return
-      panel.replaceChildren()
-      el('p',panel,'Could not load episodes.')
-      button(panel,'Retry',()=>details(show),'secondary')
-      return
-    }
-  }
-  const initial=episodes.find(ep=>ep.id===previous.episode) || episodes[0]
-  function play(ep) {
-    const index=episodes.indexOf(ep)
-    startPlayback(panel,show,ep,episodes[index+1])
-    if (ep.label) panel.prepend(el('b',null,ep.label))
-    panel.scrollIntoView({block:'nearest'})
-  }
-  panel.replaceChildren()
-  if (playNow) play(initial)
-  else button(panel,previous.position?'Resume':'Play',()=>play(initial),'primary','Play')
-  if (!initial.label) return
-  if (personal) button(parent,'Download all episodes',()=>queue(show),'primary','Downloads')
-  const select=el('select',parent)
-  select.setAttribute('aria-label','Season')
-  for (const season of new Set(episodes.map(ep=>ep.season))) {
-    const option=el('option',select,season===0?'Specials':'Season '+season)
-    option.value=season
-  }
-  select.value=initial.season
-  select.hidden=select.options.length<2
-  const list=el('section',parent)
-  select.onchange=()=>{
-    list.replaceChildren()
-    episodes.forEach((ep,index)=>{
-      if (String(ep.season)!==select.value) return
-      const line=row(list,ep.label,'Play',()=>play(ep))
-      if (personal) button(line,'',()=>queue(show,index),'secondary','Downloads')
-    })
-  }
-  select.onchange()
 }

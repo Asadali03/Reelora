@@ -10,7 +10,8 @@ const paths = {
   Sources:'M2 7H8M13 7H22M2 17H14M19 17H22M8 4H13V10H8ZM14 14H19V20H14Z',
   Play:'M6 3L21 12L6 21Z',
   Plus:'M12 4V20M4 12H20',
-  Added:'M3 13L9 19L21 5'
+  Added:'M3 13L9 19L21 5',
+  Settings:'M12 15A3 3 0 1 0 12 9A3 3 0 1 0 12 15ZM19.4 15A1.7 1.7 0 0 0 19.7 16.9L19.8 17L17 19.8L16.9 19.7A1.7 1.7 0 0 0 15 19.4A1.7 1.7 0 0 0 14 21V21.1H10V21A1.7 1.7 0 0 0 9 19.4A1.7 1.7 0 0 0 7.1 19.7L7 19.8L4.2 17L4.3 16.9A1.7 1.7 0 0 0 4.6 15A1.7 1.7 0 0 0 3 14H2.9V10H3A1.7 1.7 0 0 0 4.6 9A1.7 1.7 0 0 0 4.3 7.1L4.2 7L7 4.2L7.1 4.3A1.7 1.7 0 0 0 9 4.6A1.7 1.7 0 0 0 10 3V2.9H14V3A1.7 1.7 0 0 0 15 4.6A1.7 1.7 0 0 0 16.9 4.3L17 4.2L19.8 7L19.7 7.1A1.7 1.7 0 0 0 19.4 9A1.7 1.7 0 0 0 21 10H21.1V14H21A1.7 1.7 0 0 0 19.4 15Z'
 }
 function el(tag, parent, text, className) {
   const node = document.createElement(tag)
@@ -35,7 +36,10 @@ function button(parent, label, action, style, symbol) {
   return item
 }
 const read = key => JSON.parse(localStorage.getItem(key) || '[]')
-const write = (key,value) => localStorage.setItem(key, JSON.stringify(value))
+const write = (key,value) => {
+  localStorage.setItem(key, JSON.stringify(value))
+  if (typeof mirrorProfileKey === 'function') mirrorProfileKey(key)
+}
 let catalog = read('catalog')
 let saved = read('saved')
 let jobs = read('jobs')
@@ -46,8 +50,14 @@ let discover = read('discover')
 let loading = false
 async function refreshTitles() {
   if (loading) return
+  const types = ['movie','series'].filter(type => pref(type === 'movie' ? 'sourceMovies' : 'sourceSeries'))
+  if (!types.length) {
+    discover = []
+    if (!settingsView && !detailState && page === 'Home') render('Home')
+    return
+  }
   loading = true
-  const groups = await Promise.all(['movie','series'].map(async type=>{
+  const groups = await Promise.all(types.map(async type=>{
     const controller = new AbortController()
     const timeout = setTimeout(()=>controller.abort(),15000)
     try {
@@ -67,9 +77,11 @@ async function refreshTitles() {
   }))
   discover = groups.flat()
   loading = false
-  if (page==='Home') render(page)
-  else if ($('main input')) $('main input').oninput()
   try { write('discover',discover) } catch { notify('Catalog cache full') }
+  if (!settingsView && !detailState) {
+    if (page==='Home') render(page)
+    else if ($('main input')) $('main input').oninput()
+  }
 }
 function titles() {
   const combined = discover.slice()
@@ -97,6 +109,10 @@ function notify(text) {
   toast.textContent = text
   timer = setTimeout(() => toast.hidden = true, 3500)
 }
+function toast(message) {
+  if (window.Android?.downloadNotice) Android.downloadNotice(message)
+  else notify(message)
+}
 function popup(title) {
   stopSelection()
   modal.replaceChildren()
@@ -109,34 +125,6 @@ modal.onclose = () => {
   if (modal.open) return
   stopSelection()
   modal.replaceChildren()
-}
-function sources() {
-  popup('Sources')
-  addonSettings(modal)
-  el('h2',modal,'Personal catalog')
-  el('p',modal,'Enter the HTTPS link to your catalog JSON. Refresh after adding new episodes.')
-  const input = el('input',modal)
-  input.type = 'url'
-  input.placeholder = 'https://example.com/catalog.json'
-  input.value = localStorage.address || ''
-  const message = el('p',modal)
-  const connect = button(modal,'Load catalog', async () => {
-    if (pending) return
-    if (!valid(input.value)) {
-      message.textContent = 'Enter a valid HTTPS URL.'
-      return
-    }
-    pending = input.value
-    connect.disabled = true
-    message.textContent = 'Loading…'
-    if (window.Android) return Android.catalog(pending)
-    try {
-      const response = await fetch(pending)
-      receive(response.ok ? await response.text() : '')
-    } catch { receive('') }
-  },'primary')
-  connect.id = 'connect'
-  message.id = 'result'
 }
 function valid(value) {
   try { return new URL(value).protocol === 'https:' } catch { return false }
@@ -158,8 +146,8 @@ function receive(raw) {
     write('catalog',clean)
     catalog = clean
     localStorage.address = pending
-    modal.close()
-    render('Home')
+    if (settingsView) paintSettings()
+    else { if (modal.open) modal.close(); render('Home') }
   } catch {
     if ($('#result')) $('#result').textContent = 'Could not load catalog. Check the link, series names and direct video URLs.'
     else notify('Could not load catalog')
@@ -198,16 +186,8 @@ function row(parent,title,subtitle,action,show) {
 function episodeName(show,i) {
   return 'E'+String(i+1).padStart(3,'0')+' '+(show.episodes[i].title || 'Episode '+(i+1))
 }
-function details(show,playNow=true) {
-  popup(show.title)
-  const panel=el('section',modal)
-  autoPlay(panel,show,playNow)
-  if (show.background) el('img',modal,'','scene').src = show.background
-  el('p',modal,summary(show),'meta')
-  if (show.description) el('p',modal,show.description)
-}
 function queue(show,index) {
-  modal.close()
+  if (modal.open) modal.close()
   if (!window.Android) return notify('Install the Android APK to save files.')
   let added = 0
   let failed = 0
@@ -223,11 +203,11 @@ function queue(show,index) {
     write('jobs',jobs)
     added++
   })
-  render('Downloads')
+  if (page==='Downloads' && !detailState && !settingsView) render('Downloads')
   notify(added+' queued'+(failed ? ' · '+failed+' failed' : added ? '' : ' · Already in downloads'))
 }
 function refresh() {
-  if (!window.Android || page!=='Downloads' || document.hidden) return
+  if (!window.Android || page!=='Downloads' || detailState || settingsView || document.hidden) return
   document.querySelectorAll('[data-job]').forEach(node=>{
     const state = Android.status(node.dataset.job)
     node.textContent = state
@@ -235,51 +215,65 @@ function refresh() {
   })
 }
 function render(next) {
+  settingsView = null
+  detailState = null
+  document.body.classList.remove('detail-open')
   page = next
   main.replaceChildren()
   $('nav').replaceChildren()
-  for (const tab of ['Home','Series','Library','Downloads']) {
-    button($('nav'),tab,()=>render(tab),page===tab?'active':'',tab)
+  try { localStorage.setItem('reelora:lastPage', page) } catch {}
+  const tabs = ['Home']
+  if (pref('navSeries')) tabs.push('Series')
+  if (pref('navLibrary')) tabs.push('Library')
+  if (pref('navDownloads')) tabs.push('Downloads')
+  if (!tabs.includes(page)) tabs.push(page)
+  for (const tab of tabs) {
+    button($('nav'),navText(tab),()=>render(tab),page===tab?'active':'',tab)
   }
   const list = titles()
   if (page==='Home') {
     if (!list.length) {
-      el('p',main,loading ? 'Loading movies and series…' : 'Could not reach Cinemeta.')
+      el('p',main,loading ? 'Loading movies and series…' : pref('sourceMovies')||pref('sourceSeries') ? 'Could not reach Cinemeta.' : 'Discovery sources are turned off in Settings.')
       if (!loading) button(main,'Retry',refreshTitles,'primary')
       return
     }
     const featured = list.find(item=>item.background) || list[0]
-    const hero = el('div',main,'','hero')
-    artwork(hero,featured)
-    el('small',hero,summary(featured))
-    el('h1',hero,featured.title)
-    const actions = el('div',hero,'','actions')
-    button(actions,'Play',()=>details(featured),'primary','Play')
-    bookmark(actions,featured)
+    if (pref('hero')) {
+      const hero = el('div',main,'','hero')
+      artwork(hero,featured)
+      el('small',hero,summary(featured))
+      el('h1',hero,featured.title)
+      const actions = el('div',hero,'','actions')
+      button(actions,'Play',()=>details(featured,true),'primary','Play')
+      bookmark(actions,featured)
+    }
     function shelf(title,items) {
       if (!items.length) return
       el('h2',main,title)
       const rail = el('div',main,'','rail')
       for (const show of items) {
         const tile = el('div',rail,'','tile')
-        const card = button(tile,show.title,()=>details(show),'card')
+        const card = button(tile,show.title,()=>details(show,!!pref('tapPlays')),'card')
         artwork(card,show)
         card.prepend(card.lastChild)
         button(tile,'i',()=>details(show,false),'info').setAttribute('aria-label','Details for '+show.title)
       }
     }
-    shelf('My sources',list.filter(show=>show.episodes.length))
-    shelf('Popular movies',list.filter(show=>show.type==='movie'))
-    shelf('Popular series',list.filter(show=>show.type==='series'))
-    el('h2',main,'Add-on catalogs')
-    for (const provider of providers.filter(item=>item.info.catalogs.length)) {
-      row(main,provider.info.name,'Browse catalogs',()=>browse(provider))
+    if (pref('homeContinue')) shelf('Continue watching',continueWatching(list))
+    if (pref('homeSources')) shelf('My sources',list.filter(show=>show.episodes.length))
+    if (pref('sourceMovies')) shelf('Popular movies',list.filter(show=>show.type==='movie'))
+    if (pref('sourceSeries')) shelf('Popular series',list.filter(show=>show.type==='series'))
+    if (pref('homeAddons')) {
+      el('h2',main,'Add-on catalogs')
+      for (const provider of providers.filter(item=>item.info.catalogs.length)) {
+        row(main,provider.info.name,'Browse catalogs',()=>browse(provider))
+      }
     }
     el('p',main,'Catalog by Cinemeta','meta')
     if (!discover.length && !loading) button(main,'Retry Cinemeta',refreshTitles,'secondary')
     return
   }
-  el('h1',main,page==='Series'?'All series':page)
+  el('h1',main,page==='Series'?'All series':page==='Search'?navText('Search'):page)
   if (page==='Downloads') {
     el('p',main,'Phone storage / Download / Reelora')
     button(main,'Download a full series',()=>render('Series'),'primary','Series')
@@ -302,7 +296,7 @@ function render(next) {
       if (page==='Library' && !saved.includes(show.title)) continue
       if (!show.title.toLowerCase().includes(input.value.toLowerCase())) continue
       const count = show.episodes.length
-      const line = row(results,show.title,count ? count+' episodes' : summary(show),()=>details(show),show)
+      const line = row(results,show.title,count ? count+' episodes' : summary(show),()=>details(show,!!pref('tapPlays')),show)
       button(line,'i',()=>details(show,false),'info').setAttribute('aria-label','Details for '+show.title)
       if (page==='Series' && count) button(line,'All',()=>queue(show),'secondary','Downloads')
       else bookmark(line,show)
@@ -311,20 +305,28 @@ function render(next) {
   }
   input.oninput()
   if (page==='Search') input.focus()
-  button(main,'Sources',sources,'secondary','Sources')
+  button(main,'Sources',()=>openSettings('discovery'),'secondary','Sources')
 }
 function back() {
-  if (modal.open) modal.close()
-  else if (page!=='Home') render('Home')
-  else return false
-  return true
+  if (modal.open) { modal.close(); return true }
+  if (settingsView) return settingsBack()
+  if (detailState) return closeDetail()
+  if (page!=='Home') { render('Home'); return true }
+  return false
 }
 icon($('#search'),'Search')
-icon($('#settings'),'Sources')
+icon($('#settings'),'Settings')
 $('#search').onclick = ()=>render('Search')
-$('#settings').onclick = sources
+$('#settings').onclick = ()=>openSettings('root')
 setInterval(refresh,2500)
+applyPrefs()
 providers.forEach(updateProvider)
-refreshTitles()
-window.addEventListener('online',refreshTitles)
+if (pref('alerts')) checkReminders()
+if (pref('startupLastTab')) {
+  const last = localStorage.getItem('reelora:lastPage')
+  if (['Home','Series','Library','Downloads','Search'].includes(last)) page = last
+}
+if (pref('autoRefresh')) refreshTitles()
+initParty()
 render(page)
+window.addEventListener('online',refreshTitles)

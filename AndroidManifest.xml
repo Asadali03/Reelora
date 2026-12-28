@@ -1,7 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.reelora.mobile" android:versionCode="6" android:versionName="1.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.reelora.mobile" android:versionCode="7" android:versionName="1.5">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:label="Reelora" android:icon="@drawable/logo" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>

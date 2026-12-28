@@ -1,6 +1,8 @@
 package app.reelora.mobile;
 
 import android.app.*;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.*;
@@ -65,6 +67,28 @@ public class Main extends Activity {
     }
 
     private ReeloraPlayer playback;
+    private static final String CHANNEL = "reelora";
+    private String[] pendingNotice;
+
+    private void showNotification(String title, String message) {
+        NotificationManager notifications = getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 26)
+            notifications.createNotificationChannel(new NotificationChannel(CHANNEL, "Reelora alerts", NotificationManager.IMPORTANCE_DEFAULT));
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+            ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        builder.setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle(title).setContentText(message).setAutoCancel(true);
+        notifications.notify((int) (System.currentTimeMillis() % Integer.MAX_VALUE), builder.build());
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == 7 && pendingNotice != null) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED)
+                showNotification(pendingNotice[0], pendingNotice[1]);
+            pendingNotice = null;
+        }
+    }
 
     @Override protected void onStop() {
         if (playback != null) playback.pause();
@@ -80,21 +104,72 @@ public class Main extends Activity {
     private void viewer(int id, Uri uri, int resume, HashMap<String,String> headers) {
         if (isFinishing() || isDestroyed()) return;
         if (playback != null) playback.dismiss();
+        int orientation = getRequestedOrientation();
         try {
             ReeloraPlayer dialog = new ReeloraPlayer(this, (event, position) ->
                 playbackEvent(id, event, position));
             playback = dialog;
             dialog.setOnDismissListener(d -> {
-                if (playback == dialog) playback = null;
+                if (playback == dialog) {
+                    playback = null;
+                    setRequestedOrientation(orientation);
+                }
             });
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
             dialog.start(uri, resume, headers);
         } catch (RuntimeException error) {
+            setRequestedOrientation(orientation);
             if (playback != null && playback.isShowing()) playback.fail();
             else playbackEvent(id, "failed", resume);
         }
     }
 
     public class Bridge {
+        @JavascriptInterface public void openLink(String address) {
+            try {
+                Uri uri = https(address);
+                String host = uri.getHost();
+                if (host == null || !(host.equals("github.com") || host.equals("www.youtube.com")
+                    || host.equals("youtu.be") || host.equals("trakt.tv") || host.equals("www.trakt.tv")
+                    || host.equals("app.trakt.tv") || host.equals("auth.trakt.tv"))) return;
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    } catch (RuntimeException unavailable) {
+                        Toast.makeText(Main.this, "No app available to open this link", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            } catch (RuntimeException ignored) { }
+        }
+
+        @JavascriptInterface public void notify(String title, String message) {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                    pendingNotice = new String[]{title, message};
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+                    return;
+                }
+                showNotification(title, message);
+            });
+        }
+
+        @JavascriptInterface public void trailer(String videoId) {
+            if (!videoId.matches("[a-zA-Z0-9_-]{11}")) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://www.youtube.com/watch?v=" + videoId)));
+                } catch (android.content.ActivityNotFoundException unavailable) {
+                    Toast.makeText(Main.this, "No trailer player available", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface public void downloadNotice(String message) {
+            runOnUiThread(() -> Toast.makeText(Main.this, message, Toast.LENGTH_SHORT).show());
+        }
+
         @JavascriptInterface public void play(int id, String url, int resume, String rawHeaders) {
             try {
                 Uri uri = https(url);
