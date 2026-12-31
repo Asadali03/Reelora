@@ -3,6 +3,7 @@ const main = $('main')
 const modal = $('dialog')
 const paths = {
   Home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',
+  Profile:'M12 11A4 4 0 1 0 12 3A4 4 0 1 0 12 11M4 22V20A8 8 0 0 1 20 20V22',
   Library:'M5 3H19V21L12 16L5 21Z',
   Downloads:'M12 3V15M6 10L12 16L18 10M3 17V21H21V17',
   Series:'M2 7H22V21H2ZM8 2L12 7L16 2',
@@ -222,16 +223,21 @@ function render(next) {
   main.replaceChildren()
   $('nav').replaceChildren()
   try { localStorage.setItem('reelora:lastPage', page) } catch {}
-  const tabs = ['Home']
-  if (pref('navSeries')) tabs.push('Series')
-  if (pref('navLibrary')) tabs.push('Library')
-  if (pref('navDownloads')) tabs.push('Downloads')
-  if (!tabs.includes(page)) tabs.push(page)
-  for (const tab of tabs) {
-    button($('nav'),navText(tab),()=>tab==='Home'&&window.Android?.section?Android.section('home'):render(tab),page===tab?'active':'',tab)
+  const tabs = [['Home','Home'],['Explore','Search'],['Library','Library'],['Profile','Profile']]
+  for (const [label, tab] of tabs) {
+    button($('nav'),label,()=>render(tab),page===tab?'active':'',tab)
+  }
+  if(page==='Profile') {
+    const profile=activeProfile()
+    el('h1',main,'Profile')
+    row(main,profile.emoji+' '+profile.name,'Current profile',()=>openSettings('profiles'))
+    for(const [label,view] of [['Switch profile','profiles'],['App settings','root'],['My sources','discovery'],['Notifications','notifications'],['Updates','about']])
+      row(main,label,'',()=>openSettings(view))
+    return
   }
   const list = titles()
   if (page==='Home') {
+    const sources=el('div',main,'','actions');button(sources,'My sources',()=>openSettings('discovery'),'secondary','Sources');button(sources,'Downloads',()=>render('Downloads'),'secondary','Downloads')
     if (!list.length) {
       el('p',main,loading ? 'Loading movies and series…' : pref('sourceMovies')||pref('sourceSeries') ? 'Could not reach Cinemeta.' : 'Discovery sources are turned off in Settings.')
       if (!loading) button(main,'Retry',refreshTitles,'primary')
@@ -304,7 +310,7 @@ function render(next) {
     if (!results.children.length) el('p',results,'No titles here yet.')
   }
   input.oninput()
-  if (page==='Search') input.focus()
+  if (page==='Search') {input.placeholder='Search movies and series';input.focus()}
   button(main,'Sources',()=>openSettings('discovery'),'secondary','Sources')
 }
 function back() {
@@ -314,7 +320,7 @@ function back() {
   if (modal.open) { modal.close(); return true }
   if (settingsView) return settingsBack()
   if (detailState) return closeDetail()
-  if(window.Android?.section){Android.section('home');return true}
+  if(page!=='Home'){render('Home');return true}
   return false
 }
 icon($('#search'),'Search')
@@ -334,7 +340,6 @@ initParty()
 render(page)
 window.addEventListener('online',refreshTitles)
 
-$('#returnHome').onclick=()=>window.Android?.section?Android.section('home'):location.assign('index.html')
 const destination=location.hash.slice(1)
 if(['Home','Library','Search','Downloads'].includes(destination)) render(destination)
 else if(destination) openSettings(destination)

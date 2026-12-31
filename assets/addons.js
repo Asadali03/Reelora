@@ -1,7 +1,7 @@
 const providers = manifestUrls.map((manifest, index) => ({
   manifest, index, info: bundledManifests[index], status: 'Built in'
 }))
-const cnc = providers[0]
+const cnc = providers[1]
 if (localStorage.cncProfile) cnc.manifest = localStorage.cncProfile
 const cinemeta = {manifest:'https://v3-cinemeta.strem.io/manifest.json'}
 const requests = new Map()
@@ -67,7 +67,7 @@ async function updateProvider(provider) {
 }
 
 function addonSettings(parent) {
-  el('h2',parent,'Personal add-ons')
+  el('h2',parent,'Connected add-ons')
   for (const provider of providers) {
     const catalogs = provider.info.catalogs
     const line = row(parent,provider.info.name,provider.status)

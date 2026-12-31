@@ -201,3 +201,5 @@ body.detail-open header{display:none}
 }
 
 header strong{color:#f5f2ff;font:19px Montserrat;letter-spacing:2px}body{font-family:Inter,Arial,sans-serif}.primary{background:linear-gradient(135deg,#a747ff,#6922e3)}.secondary,.set-card{background:#18152b;border-color:#40315b}h1,h2{font-family:Poppins,Arial,sans-serif}
+
+.brandMark{width:31px;height:31px}header{gap:10px}.hero:after{background:linear-gradient(0deg,#080811 2%,#08081177 35%,transparent 78%)}.card{border-radius:12px;overflow:hidden}.active{color:#bd7bff}.hero .primary{min-width:105px}

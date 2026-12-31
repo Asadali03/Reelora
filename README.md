@@ -4,13 +4,13 @@ Reelora is an Android media player for movies and series. Browse a catalog, open
 
 **[Download Reelora for Android](https://github.com/Asadali03/Reelora/releases/latest/download/Reelora.apk)** · [All releases](https://github.com/Asadali03/Reelora/releases) · [Source ZIP](https://github.com/Asadali03/Reelora/releases/latest/download/Reelora-source.zip)
 
-**Android 10 or newer** · Version 1.8 (build 10) · Public beta
+**Android 10 or newer** · Version 1.9 (build 11) · Public beta
 
 <img src="Reelora-preview.png" width="285" alt="Reelora home screen with a featured movie, Play and My list controls, and a row of popular movies">
 
-## Update to 1.8
+## Update to 1.9
 
-Already have Reelora 1.4 through 1.7? Download **Reelora.apk** and install it without uninstalling the old version. Version 1.8 uses the same package name and signing key as 1.4 through 1.7, so Android installs it as an update and keeps your profiles, My list, settings, reminders and watch progress on the device. If Android asks, tap **Update** (or **Install**).
+Already have Reelora 1.4 through 1.8? Download **Reelora.apk** and install it without uninstalling the old version. Version 1.9 uses the same package name and signing key as 1.4 through 1.8, so Android installs it as an update and keeps your profiles, My list, settings, reminders and watch progress on the device. If Android asks, tap **Update** (or **Install**).
 
 You can also open **Settings → About → Check for updates** inside the app to see whether a newer release is available.
 
@@ -20,9 +20,9 @@ You can also open **Settings → About → Check for updates** inside the app to
 2. Open the file from Downloads. If Android asks, allow your browser or file manager to install this app.
 3. Tap **Install**, then **Open**. The home screen loads movie and series catalogs automatically.
 
-## Cinematic home
+## Home and playback
 
-The Android launcher opens the purple REELORA experience. The 18 demo entries share a 24-second original English film and fictional metadata. Local demo accounts, profiles, watchlists and downloads are separate from connected sources. For older saves open Library → Connected library or Device downloads. Profile → App Settings opens the connected player settings, update controls and personal source setup. Browse catalogs is below the home rows. Select an authorized personal source for full playback. Audio and video tracks vary by file.
+Home and Explore use live movie and series metadata. Play selects a stream from connected add-ons or plays a direct file from your personal catalog. Source availability varies. My List and watch progress are stored on this device.
 
 ## Connected features
 
@@ -48,7 +48,7 @@ The Android launcher opens the purple REELORA experience. The 18 demo entries sh
 
 ## Sources
 
-Use Profile → App Settings → Content & Discovery to configure your own authorized HTTPS catalog or add-on. No third-party stream presets are bundled. Reelora gets posters and metadata from Cinemeta. Videos come from connected services or your own catalog. Availability, languages and quality vary by source, region and device. Use sources you have permission to access.
+Use Profile → App Settings → Content & Discovery to configure your own authorized HTTPS catalog or add-on. The included add-ons can be viewed under My sources. Reelora gets posters and metadata from Cinemeta. Videos come from connected services or your own catalog. Availability, languages and quality vary by source, region and device. Use sources you have permission to access.
 
 Watch party uses public ntfy relays (`ntfy.envs.net`, with fallbacks) and a random party code; anyone with the code can see party activity, so share it only with friends. No account is needed.
 
@@ -70,7 +70,8 @@ Use PowerShell, JDK 21, Android SDK Platform 34, Build Tools 34.0.0 and D8 from 
 
 ## App updates
 
-Install 1.8 once to enable the automatic banner. Older builds can use the APK link above. Open Settings > Notifications for Android background checks and optional push through the public ntfy channel. Only trust updates verified in Reelora. Notification delivery depends on device and provider settings.
+Install 1.9 once to enable the automatic banner. Older builds can use the APK link above. Open Settings > Notifications for Android background checks and optional push through the public ntfy channel. Only trust updates verified in Reelora. Notification delivery depends on device and provider settings.
 
 Administrators on Windows can run ./admin/AppUpdates.ps1 -Sdk <Android SDK path> with GitHub CLI signed in as a repository administrator, JDK and Android Build Tools 34.0.0. Publish a stable vX.Y release with Reelora.apk, then save the matching policy in App Updates. Enter 0 for automatic byte size. The dashboard verifies the APK before writing updates.json. Set minimum to 0 for an optional rollout. Mandatory mode gates every older build with the checker. Paused stops the rollout after clients refresh. Active apps refresh every five minutes and on foreground. Save a new build with push enabled to send a public ntfy alert.
+
 
