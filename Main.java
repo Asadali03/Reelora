@@ -104,24 +104,39 @@ public class Main extends Activity {
         web.evaluateJavascript(script, null);
     }
 
+    private Integer previousPlayerOrientation;
+    private int currentPlayerAttempt;
+
+    private void releasePlayerOrientation() {
+        if (previousPlayerOrientation == null) return;
+        int previous = previousPlayerOrientation;
+        previousPlayerOrientation = null;
+        setRequestedOrientation(previous);
+    }
+
     private void viewer(int id, Uri uri, int resume, HashMap<String,String> headers, JSONObject info) {
         if (updateGate || isFinishing() || isDestroyed()) return;
         if (playback != null) playback.dismiss();
-        int orientation = getRequestedOrientation();
+        currentPlayerAttempt = id;
+        if (previousPlayerOrientation == null) {
+            previousPlayerOrientation = getRequestedOrientation();
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        }
         try {
-            ReeloraPlayer dialog = new ReeloraPlayer(this, info, (event, position) ->
-                playbackEvent(id, event, position));
+            ReeloraPlayer dialog = new ReeloraPlayer(this, info, (event, position) -> {
+                if (id != currentPlayerAttempt) return;
+                if ("closed".equals(event) || "completed".equals(event) && !info.optBoolean("autoNext"))
+                    releasePlayerOrientation();
+                playbackEvent(id, event, position);
+            });
             playback = dialog;
             dialog.setOnDismissListener(d -> {
                 if (playback == dialog) {
                     playback = null;
-                    setRequestedOrientation(orientation);
                 }
             });
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
             dialog.start(uri, resume, headers);
         } catch (RuntimeException error) {
-            setRequestedOrientation(orientation);
             if (playback != null && playback.isShowing()) playback.fail();
             else playbackEvent(id, "failed", resume);
         }
@@ -146,6 +161,17 @@ public class Main extends Activity {
     }
 
     public class Bridge {
+        @JavascriptInterface public void finishPlayback(int id) {
+            runOnUiThread(() -> {
+                if (id != currentPlayerAttempt) return;
+                currentPlayerAttempt = 0;
+                ReeloraPlayer dialog = playback;
+                playback = null;
+                if (dialog != null) dialog.dismiss();
+                releasePlayerOrientation();
+            });
+        }
+
         @JavascriptInterface public void section(String section) {
             if (!section.matches("home|root|profiles|discovery|notifications|about|Library|Downloads|Search|Home|party|playback|appearance")) return;
             runOnUiThread(() -> {

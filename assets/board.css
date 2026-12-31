@@ -97,3 +97,9 @@ header>#settings{display:none}
 .board-player-sheet .board-head{margin-top:0}
 .board-player-sheet .board-head button{min-width:36px}
 .board-player-sheet>button{justify-content:flex-start;margin:6px 0;padding:8px 12px;border-bottom:1px solid #392f4d}
+
+.playback-loading:empty {display:grid;place-items:center;min-height:45px}
+.playback-loading:empty::before {content:'';width:21px;height:21px;border:2px solid #413354;border-top-color:#bb68ff;border-radius:50%;animation:playback-spin .8s linear infinite}
+.playback-loading[hidden]{display:none}
+@keyframes playback-spin {to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.playback-loading:empty::before{animation:none}}

@@ -1,17 +1,17 @@
 {
-  "version": "2.2",
-  "build": 14,
+  "version": "2.3",
+  "build": 15,
   "minimum": 0,
   "status": "published",
   "mode": "optional",
-  "title": "Reelora 2.2",
+  "title": "Reelora 2.3",
   "date": "2026-12-31",
   "bytes": 2811330,
-  "url": "https://github.com/Asadali03/Reelora/releases/download/v2.2/Reelora.apk",
-  "sha256": "a3b9f257a3f58b0789bca7df63cba9bee857ab2c0daf9638c61358994bb5c8af",
+  "url": "https://github.com/Asadali03/Reelora/releases/download/v2.3/Reelora.apk",
+  "sha256": "0636a97c346044a7fbb5e0954d8d112b84487aee7c916413113614e1ef4599ea",
   "push": true,
-  "notes": "Extended the REELORA board layout across the player and details screens.",
-  "features": "Updated landscape controls, audio panel, profile shortcut, Library progress and episode previews.",
-  "fixes": "Bottom navigation remains visible on title details.",
-  "performance": "Catalog and stream providers run in parallel with timeouts."
+  "notes": "Keeps Android in landscape while trying a fallback stream.",
+  "features": "Streams with more reported audio languages are selected first.",
+  "fixes": "Play shows a spinner and limits automatic retries to two source attempts.",
+  "performance": "Faster TMDB-to-IMDb lookup before querying stream providers."
 }

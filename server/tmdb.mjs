@@ -8,6 +8,11 @@ async function api(path,params={}){
   return json(url)
 }
 const mediaType=type=>type==='series'?'tv':'movie'
+export async function imdbId(type,id){
+  if(!/^\d+$/.test(id))return null
+  const data=await api(mediaType(type)+'/'+id+'/external_ids')
+  return /^tt\d+$/.test(data.imdb_id||'')?data.imdb_id:null
+}
 function shape(x,type,id){
   return {id,name:x.title||x.name,type,poster:artwork(x.poster_path),
     background:artwork(x.backdrop_path,'w1280'),description:x.overview,

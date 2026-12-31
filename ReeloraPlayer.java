@@ -282,7 +282,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         player.setMediaItem(MediaItem.fromUri(uri), resume > 0 ? resume : C.TIME_UNSET);
         player.prepare();
         player.play();
-        handler.postDelayed(timeout,15000);
+        handler.postDelayed(timeout,12000);
         handler.post(tick);
     }
 

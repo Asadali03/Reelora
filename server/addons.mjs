@@ -38,14 +38,33 @@ export function distinct(list,key){
 export function cleanStream(stream,addon,language){
   const label=[stream.name,stream.title,stream.description,stream.behaviorHints?.filename].filter(Boolean).join(' ')
   const quality=Number(label.match(/\b(2160|1080|720|480)p?\b/i)?.[1]||(/\b4k\b/i.test(label)?2160:0))
-  const languages=['English','Hindi','Urdu','Dual Audio','Multi Audio'].filter(x=>new RegExp('\\b'+x.replace(' ','[- .]')+'\\b','i').test(label))
+  const provided=stream.audioLanguages||stream.languages||stream.language||[]
+  const audio=([provided].flat().join(' ')+' '+label.replace(/\b(?:subs?|subtitles?)\s*[:=-]?[^\n|]*/gi,'')).replace(/_/g,' ')
+  const languages=Object.entries({
+    English:'english|eng',Hindi:'hindi|hin',Urdu:'urdu|urd',Tamil:'tamil|tam',
+    Telugu:'telugu|tel',Malayalam:'malayalam|mal',Kannada:'kannada|kan',
+    Bengali:'bengali|bangla|ben',Punjabi:'punjabi|pan',Arabic:'arabic|ara',
+    Spanish:'spanish|spa',French:'french|fra',Portuguese:'portuguese|por',
+    German:'german|deu',Russian:'russian|rus',Japanese:'japanese|jpn',
+    Korean:'korean|kor',Chinese:'chinese|mandarin|zho',Italian:'italian|ita'
+  }).filter(([,aliases])=>new RegExp('\\b('+aliases+')\\b','i').test(audio)).map(([name])=>name)
+  const explicit=audio.match(/\b(\d{1,2})\s*(?:audio tracks?|languages?)\b/i)
+  const audioCount=Math.max(languages.length,Number(explicit?.[1]||0),
+    /\bmulti[ .-]?(?:audio|lang(?:uage)?s?)\b/i.test(audio)?3:
+    /\bdual[ .-]?audio\b/i.test(audio)?2:0)
   const url=typeof stream.url==='string'&&/^https?:\/\//i.test(stream.url)?stream.url:null
   const hash=/^[a-f0-9]{40}$/i.test(stream.infoHash??'')?stream.infoHash.toLowerCase():null
   if(!url&&!hash)return null
   // Never return download/provider authentication headers to the browser.
   if(url&&/cookie|authorization|api[-_]key/i.test(Object.keys(stream.behaviorHints?.proxyHeaders?.request||{}).join(' ')))return null
-  return {name:addon.name,title:label,quality,languages,url,infoHash:hash,
+  const requestHeaders={}
+  for (const [name,value] of Object.entries(stream.behaviorHints?.proxyHeaders?.request||{})){
+    const key=name.toLowerCase()
+    if(['referer','origin','user-agent'].includes(key)&&typeof value==='string'&&!/[\r\n]/.test(value))
+      requestHeaders[key]=value
+  }
+  return {name:addon.name,title:label,quality,languages,audioCount,url,infoHash:hash,
     fileIdx:stream.fileIdx,availability:url?1:0,seeders:Number(label.match(/(?:👤|seeders?[: ]+)\s*(\d+)/i)?.[1]||0),
     preferred:languages.some(x=>x.toLowerCase()===language),priority:addon.priority,
-    behaviorHints:{filename:stream.behaviorHints?.filename},externalUrl:null}
+    behaviorHints:{filename:stream.behaviorHints?.filename,proxyHeaders:{request:requestHeaders}},externalUrl:null}
 }

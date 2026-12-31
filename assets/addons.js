@@ -23,7 +23,7 @@ async function requestJson(url) {
   if (window.Android?.request) {
     return new Promise((resolve,reject)=>{
       const id = ++requestNumber
-      const timer = setTimeout(()=>resolveAddon(id,''),55000)
+      const timer = setTimeout(()=>resolveAddon(id,''),url.includes('/api/stream/')?16000:55000)
       requests.set(id,{resolve,reject,timer})
       Android.request(url,id)
     })
@@ -259,6 +259,7 @@ let attemptNumber = 0
 function stopSelection() {
   if (!currentPlayback) return
   clearTimeout(currentPlayback.timer)
+  if(currentPlayback.nativeAttempt)Android.finishPlayback?.(currentPlayback.nativeAttempt)
   currentPlayback.video.pause()
   currentPlayback.video.removeAttribute('src')
   currentPlayback.video.load()
@@ -282,7 +283,9 @@ function playbackEvent(id,event,position) {
   }
   if (event==='playing') {
     clearTimeout(session.timer)
-    session.status.textContent='Playing'
+    session.status.textContent=''
+    session.status.hidden=true
+    session.started=true
     session.download.hidden = !session.choice.downloadable || session.personal
     partyBroadcast('playing',session)
     trackPlayback('playing',session)
@@ -294,9 +297,17 @@ function playbackEvent(id,event,position) {
   session.video.hidden=true
   if (session.webControls) session.webControls.hidden=true
   if (event==='next' && session.playNext) { session.playNext(); return }
-  if (event==='alternate') { session.download.hidden=true; session.advance(true); return }
+  if (event==='alternate') { session.started=false; session.download.hidden=true; session.advance(true); return }
   if (event==='failed') {
     session.download.hidden=true
+    if(session.started){
+      AndroidFinish(session)
+      session.status.hidden=false
+      session.status.textContent='Playback stopped. Tap Retry to try another source.'
+      session.retry.onclick=()=>{session.started=false;session.retry.hidden=true;session.advance(true)}
+      session.retry.hidden=false
+      return
+    }
     session.advance()
     return
   }
@@ -316,8 +327,15 @@ function playbackEvent(id,event,position) {
     trackPlayback('closed',session)
     partyBroadcast('closed',session)
   }
+  AndroidFinish(session)
+  session.status.hidden=false
   session.retry.textContent=event==='completed' ? 'Play again' : 'Resume'
   session.retry.hidden=false
+}
+
+function AndroidFinish(session){
+  if(session.nativeAttempt)window.Android?.finishPlayback?.(session.nativeAttempt)
+  session.nativeAttempt=0
 }
 
 function startPlayback(panel,show,episode,next,options={}) {
@@ -328,11 +346,13 @@ function startPlayback(panel,show,episode,next,options={}) {
   const personal = Boolean(episode.url)
   const candidates = []
   const seen = new Set()
-  const status = el('p',panel,'Finding the best stream…','meta')
+  const status = el('p',panel,'','meta playback-loading')
   const video = el('video',panel)
   video.controls=true
   video.playsInline=true
   video.hidden=true
+  status.setAttribute('role','status')
+  status.setAttribute('aria-label','Loading playback')
   const retry = button(panel,'Retry',()=>startPlayback(panel,show,episode,next,{...options,startPos:session.position}),'primary','Play')
   retry.hidden=true
   const download = button(panel,'Download',()=>{
@@ -347,7 +367,7 @@ function startPlayback(panel,show,episode,next,options={}) {
   }
   currentPlayback=session
   if (!window.Android?.play) session.webControls=mountBoardPlayer(panel,video,show,episode)
-  const matches = personal ? [] : backendOrigin ? [null,...(!webProxy&&cnc.manifest&&supports(cnc,'stream',show.type,episode.id)?[cnc]:[])] : providers.filter(provider=>supports(provider,'stream',show.type,episode.id))
+  const matches = personal ? [] : backendOrigin ? [null,...(!webProxy?providers.filter(provider=>supports(provider,'stream',show.type,episode.id)):[])] : providers.filter(provider=>supports(provider,'stream',show.type,episode.id))
   let outstanding=matches.length
   let tries=0
   function active() {
@@ -356,25 +376,30 @@ function startPlayback(panel,show,episode,next,options={}) {
   function advance(manual=false) {
     if (!active() || session.id) return
     clearTimeout(session.timer)
-    const limit = Number(pref('maxTries')) || 6
+    const limit = Math.min(2,Number(pref('maxTries')) || 2)
     if (manual) tries=0
     if (tries>=limit || (!candidates.length && !outstanding)) {
-      status.textContent='Playback unavailable. Try again later.'
+      AndroidFinish(session)
+      status.hidden=false
+      status.textContent='No playable source started. Tap Retry to try again.'
       retry.hidden=false
       return
     }
     if (!candidates.length) {
-      status.textContent='Checking availability…'
+      status.textContent=''
       return
     }
-    candidates.sort((a,b)=>backendOrigin ? a.serverRank-b.serverRank : b.tracks-a.tracks || b.score-a.score)
+    candidates.sort((a,b)=>b.tracks-a.tracks || b.preferred-a.preferred || a.serverRank-b.serverRank || b.score-a.score)
     const choice=candidates.shift()
     session.choice=choice
     const id=++attemptNumber
     session.id=id
-    status.textContent=tries++ ? 'Trying another stream…' : 'Starting playback…'
+    tries++
+    status.textContent=''
+    status.hidden=false
     if (window.Android?.play) {
-      Android.play(id,choice.url,Math.floor(session.position),JSON.stringify({...choice.headers,title:[show.title,episode.label || episode.title].filter((v,i,a)=>v && a.indexOf(v)===i).join(" · "),next:!!(next && session.playNext),alternate:!!(candidates.length || outstanding)}))
+      session.nativeAttempt=id
+      Android.play(id,choice.url,Math.floor(session.position),JSON.stringify({...choice.headers,title:[show.title,episode.label || episode.title].filter((v,i,a)=>v && a.indexOf(v)===i).join(" · "),next:!!(next && session.playNext),autoNext:!!(next&&session.playNext&&pref('autoPlayNext')),alternate:!!(candidates.length || outstanding)}))
       return
     }
     video.hidden=false
@@ -410,6 +435,8 @@ function startPlayback(panel,show,episode,next,options={}) {
         const item=candidate(stream)
         if (!item || seen.has(item.url)) continue
         seen.add(item.url)
+        item.tracks=Math.max(item.tracks,Number(stream.audioCount)||0)
+        item.preferred=Number(stream.preferred===true)
         item.serverRank=candidates.length
         candidates.push(item)
       }

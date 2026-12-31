@@ -75,9 +75,9 @@ async function api(url){
     let streamId=id
     if(id.startsWith('tmdb:')){
       const [,base,...episode]=id.split(':')
-      const m=await tmdb.meta(type,'tmdb:'+base).catch(()=>null)
-      if(!m?.imdbId)return {streams:[]}
-      streamId=[m.imdbId,...episode].join(':')
+      const imdbId=await tmdb.imdbId(type,base).catch(()=>null)
+      if(!imdbId)return {streams:[]}
+      streamId=[imdbId,...episode].join(':')
     }
     const lang=(url.searchParams.get('lang')||'english').toLowerCase()
     const batches=await each(async a=>{
@@ -86,8 +86,8 @@ async function api(url){
       return (data.streams||[]).slice(0,150).map(s=>cleanStream(s,a,lang)).filter(Boolean)
     })
     const items=batches.flat().sort((a,b)=>b.availability-a.availability||
-      (!a.availability?b.seeders-a.seeders:0)||b.quality-a.quality||
-      Number(b.preferred)-Number(a.preferred)||a.priority-b.priority)
+      (!a.availability?b.seeders-a.seeders:0)||b.audioCount-a.audioCount||
+      Number(b.preferred)-Number(a.preferred)||b.quality-a.quality||a.priority-b.priority)
     return {streams:distinct(items,s=>[s.url,s.infoHash&&s.infoHash+':'+(s.fileIdx??'')]).slice(0,80)}
   }
   throw Error('Unknown endpoint')
