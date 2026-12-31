@@ -256,6 +256,23 @@ function candidate(stream) {
 
 let currentPlayback
 let attemptNumber = 0
+const successfulSources = new Map()
+const failedUrls = new Map()
+
+function orderSources(a,b,session){
+  const winner=successfulSources.get(session.sourceKey)
+  const recentlyWorked=item=>Number(winner?.url===item.url && winner.until>Date.now())
+  const failures=item=>session.failures.get(item.source)||0
+  const cooling=item=>Number((failedUrls.get(item.url)||0)>Date.now())
+  return recentlyWorked(b)-recentlyWorked(a) ||
+    cooling(a)-cooling(b) ||
+    failures(a)-failures(b) ||
+    (b.tracks||0)-(a.tracks||0) ||
+    (b.preferred||0)-(a.preferred||0) ||
+    (b.score||0)-(a.score||0) ||
+    (a.serverRank||0)-(b.serverRank||0)
+}
+
 function stopSelection() {
   if (!currentPlayback) return
   clearTimeout(currentPlayback.timer)
@@ -286,6 +303,8 @@ function playbackEvent(id,event,position) {
     session.status.textContent=''
     session.status.hidden=true
     session.started=true
+    if(successfulSources.size>=100) successfulSources.delete(successfulSources.keys().next().value)
+    successfulSources.set(session.sourceKey,{url:session.choice.url,until:Date.now()+600000})
     session.download.hidden = !session.choice.downloadable || session.personal
     partyBroadcast('playing',session)
     trackPlayback('playing',session)
@@ -299,6 +318,11 @@ function playbackEvent(id,event,position) {
   if (event==='next' && session.playNext) { session.playNext(); return }
   if (event==='alternate') { session.started=false; session.download.hidden=true; session.advance(true); return }
   if (event==='failed') {
+    const source=session.choice.source
+    session.failures.set(source,(session.failures.get(source)||0)+1)
+    if(failedUrls.size>=150)failedUrls.delete(failedUrls.keys().next().value)
+    failedUrls.set(session.choice.url,Date.now()+120000)
+    if(successfulSources.get(session.sourceKey)?.url===session.choice.url)successfulSources.delete(session.sourceKey)
     session.download.hidden=true
     if(session.started){
       AndroidFinish(session)
@@ -360,6 +384,7 @@ function startPlayback(panel,show,episode,next,options={}) {
   },'secondary','Downloads')
   download.hidden=true
   const session = {
+    sourceKey:key+':'+episode.id, failures:new Map(),
     key,show,episode,next,panel,status,video,retry,download,personal,advance,
     playNext:options.playNext || null,
     duration:0,
@@ -369,6 +394,7 @@ function startPlayback(panel,show,episode,next,options={}) {
   if (!window.Android?.play) session.webControls=mountBoardPlayer(panel,video,show,episode)
   const matches = personal ? [] : backendOrigin ? [null,...(!webProxy?providers.filter(provider=>supports(provider,'stream',show.type,episode.id)):[])] : providers.filter(provider=>supports(provider,'stream',show.type,episode.id))
   let outstanding=matches.length
+  let backendPending=matches.includes(null)
   let tries=0
   function active() {
     return currentPlayback===session && panel.isConnected
@@ -376,7 +402,7 @@ function startPlayback(panel,show,episode,next,options={}) {
   function advance(manual=false) {
     if (!active() || session.id) return
     clearTimeout(session.timer)
-    const limit = Math.min(2,Number(pref('maxTries')) || 2)
+    const limit = Math.min(3,Number(pref('maxTries')) || 3)
     if (manual) tries=0
     if (tries>=limit || (!candidates.length && !outstanding)) {
       AndroidFinish(session)
@@ -389,7 +415,7 @@ function startPlayback(panel,show,episode,next,options={}) {
       status.textContent=''
       return
     }
-    candidates.sort((a,b)=>b.tracks-a.tracks || b.preferred-a.preferred || a.serverRank-b.serverRank || b.score-a.score)
+    candidates.sort((a,b)=>orderSources(a,b,session))
     const choice=candidates.shift()
     session.choice=choice
     const id=++attemptNumber
@@ -399,7 +425,7 @@ function startPlayback(panel,show,episode,next,options={}) {
     status.hidden=false
     if (window.Android?.play) {
       session.nativeAttempt=id
-      Android.play(id,choice.url,Math.floor(session.position),JSON.stringify({...choice.headers,title:[show.title,episode.label || episode.title].filter((v,i,a)=>v && a.indexOf(v)===i).join(" · "),next:!!(next && session.playNext),autoNext:!!(next&&session.playNext&&pref('autoPlayNext')),alternate:!!(candidates.length || outstanding)}))
+      Android.play(id,choice.url,Math.floor(session.position),JSON.stringify({...choice.headers,title:[show.title,episode.label || episode.title].filter((v,i,a)=>v && a.indexOf(v)===i).join(" · "),source:choice.source||'Personal catalog',next:!!(next && session.playNext),autoNext:!!(next&&session.playNext&&pref('autoPlayNext')),alternate:!!(candidates.length || outstanding)}))
       return
     }
     video.hidden=false
@@ -437,16 +463,17 @@ function startPlayback(panel,show,episode,next,options={}) {
         seen.add(item.url)
         item.tracks=Math.max(item.tracks,Number(stream.audioCount)||0)
         item.preferred=Number(stream.preferred===true)
+        item.source=(provider?.info?.name||stream.name||'Connected source').slice(0,80)
         item.serverRank=candidates.length
         candidates.push(item)
       }
     }).catch(()=>{}).finally(()=>{
       outstanding--
+      if(provider===null)backendPending=false
       if (!active() || session.id || !retry.hidden) return
-      if (!outstanding || tries) advance()
+      if (!outstanding || tries || (candidates.length && !backendPending)) advance()
       else if (candidates.length && !session.timer) {
-        // Allow other providers a short window to return a better match.
-        session.timer=setTimeout(advance,3500)
+        session.timer=setTimeout(advance,1200)
       }
     })
   }

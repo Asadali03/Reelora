@@ -26,9 +26,9 @@ export function manifest(addon){
   cache.set(addon.name,{value,expires:Date.now()+300000})
   return value
 }
-export function resource(addon,kind,type,id,extra=''){
+export function resource(addon,kind,type,id,extra='',timeout=addon.timeout){
   const segment=[kind,type,id].map(encodeURIComponent).join('/')
-  return json(new URL(segment+(extra?'/'+extra:'')+'.json',addon.manifest),addon.timeout)
+  return json(new URL(segment+(extra?'/'+extra:'')+'.json',addon.manifest),timeout)
 }
 export async function each(fn){return (await Promise.allSettled(addons.map(a=>Promise.resolve().then(()=>fn(a))))).flatMap(r=>r.status==='fulfilled'?[r.value]:[])}
 export function distinct(list,key){
@@ -52,7 +52,7 @@ export function cleanStream(stream,addon,language){
   const audioCount=Math.max(languages.length,Number(explicit?.[1]||0),
     /\bmulti[ .-]?(?:audio|lang(?:uage)?s?)\b/i.test(audio)?3:
     /\bdual[ .-]?audio\b/i.test(audio)?2:0)
-  const url=typeof stream.url==='string'&&/^https?:\/\//i.test(stream.url)?stream.url:null
+  const url=typeof stream.url==='string'&&/^https:\/\//i.test(stream.url)?stream.url:null
   const hash=/^[a-f0-9]{40}$/i.test(stream.infoHash??'')?stream.infoHash.toLowerCase():null
   if(!url&&!hash)return null
   // Never return download/provider authentication headers to the browser.

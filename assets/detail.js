@@ -86,7 +86,7 @@ function detailEpisodes(show, meta) {
   if (show.type === 'movie' || show.type === 'tv' || show.video) {
     return {
       episodes: [{
-        id: show.video || show.id,
+        id: show.video || meta?.imdbId || show.id,
         season: 1, number: 1,
         title: meta?.name || show.title || '',
         label: meta?.name || show.title || ''

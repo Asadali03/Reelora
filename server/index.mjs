@@ -15,6 +15,24 @@ const listKey=x=>[x.imdb_id||x.imdbId||(/^tt\d+$/.test(x.id)?x.id:null),x.tmdbId
 const root=fileURLToPath(new URL('../assets/',import.meta.url))
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'}
 const catalogCache=new Map()
+const streamLookups=new Map()
+const imdbLookups=new Map()
+function sharedLookup(cache,key,load,ttl){
+  const prior=cache.get(key)
+  if(prior&&prior.until>Date.now())return prior.value
+  if(cache.size>=256)cache.delete(cache.keys().next().value)
+  const entry={until:Date.now()+30000}
+  entry.value=Promise.resolve().then(load).then(value=>{
+    if(value?.length)entry.until=Date.now()+ttl
+    else if(cache.get(key)===entry)cache.delete(key)
+    return value
+  }).catch(error=>{
+    if(cache.get(key)===entry)cache.delete(key)
+    throw error
+  })
+  cache.set(key,entry)
+  return entry.value
+}
 async function catalog(type,section){
   const group=await each(async a=>{
     if(section==='asian'?a.name!=='asian':!['platform','cinemeta'].includes(a.name))return []
@@ -75,20 +93,25 @@ async function api(url){
     let streamId=id
     if(id.startsWith('tmdb:')){
       const [,base,...episode]=id.split(':')
-      const imdbId=await tmdb.imdbId(type,base).catch(()=>null)
+      const imdbId=await sharedLookup(imdbLookups,type+':'+base,()=>tmdb.imdbId(type,base),600000).catch(()=>null)
       if(!imdbId)return {streams:[]}
       streamId=[imdbId,...episode].join(':')
     }
     const lang=(url.searchParams.get('lang')||'english').toLowerCase()
-    const batches=await each(async a=>{
-      if(a.role==='catalog'||!supports(await manifest(a),'stream',type,streamId))return []
-      const data=await resource(a,'stream',type,streamId)
-      return (data.streams||[]).slice(0,150).map(s=>cleanStream(s,a,lang)).filter(Boolean)
-    })
-    const items=batches.flat().sort((a,b)=>b.availability-a.availability||
+    const streams=await sharedLookup(streamLookups,type+':'+streamId+':'+lang,async()=>{
+      // Config separates discovery sources from stream sources. Query the stream
+      // route directly so a cold manifest request cannot double startup time.
+      const batches=await each(async a=>{
+        if(a.role==='catalog')return []
+        const data=await resource(a,'stream',type,streamId,'',4800)
+        return (data.streams||[]).slice(0,150).map(s=>cleanStream(s,a,lang)).filter(Boolean)
+      })
+      const items=batches.flat().sort((a,b)=>b.availability-a.availability||
       (!a.availability?b.seeders-a.seeders:0)||b.audioCount-a.audioCount||
       Number(b.preferred)-Number(a.preferred)||b.quality-a.quality||a.priority-b.priority)
-    return {streams:distinct(items,s=>[s.url,s.infoHash&&s.infoHash+':'+(s.fileIdx??'')]).slice(0,80)}
+      return distinct(items,s=>[s.url,s.infoHash&&s.infoHash+':'+(s.fileIdx??'')]).slice(0,80)
+    },20000)
+    return {streams}
   }
   throw Error('Unknown endpoint')
 }
@@ -98,7 +121,11 @@ export async function handle(req,res){
     const url=new URL(req.url,'http://localhost')
     if(url.pathname.startsWith('/api/')){
       const data=await api(url)
-      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(data))
+      const headers={'Content-Type':'application/json','Cache-Control':'no-store'}
+      if(/^\/api\/catalog\/(movie|series)$/.test(url.pathname) &&
+          url.searchParams.get('section')!=='asian' && data.metas?.length)
+        headers['Vercel-CDN-Cache-Control']='public, s-maxage=90, stale-while-revalidate=300'
+      res.writeHead(200,headers).end(JSON.stringify(data))
       return
     }
     const path=resolve(root,url.pathname==='/'?'index.html':'.'+decodeURIComponent(url.pathname))

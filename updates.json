@@ -1,17 +1,17 @@
 {
-  "version": "2.3",
-  "build": 15,
+  "version": "2.4",
+  "build": 16,
   "minimum": 0,
   "status": "published",
   "mode": "optional",
-  "title": "Reelora 2.3",
+  "title": "Reelora 2.4",
   "date": "2026-12-31",
   "bytes": 2811330,
-  "url": "https://github.com/Asadali03/Reelora/releases/download/v2.3/Reelora.apk",
-  "sha256": "0636a97c346044a7fbb5e0954d8d112b84487aee7c916413113614e1ef4599ea",
+  "url": "https://github.com/Asadali03/Reelora/releases/download/v2.4/Reelora.apk",
+  "sha256": "238b0ff76ff9d99c1cf9fa18c0354de534cb0270e094c3dba8e674ec9a13901c",
   "push": true,
-  "notes": "Keeps Android in landscape while trying a fallback stream.",
-  "features": "Streams with more reported audio languages are selected first.",
-  "fixes": "Play shows a spinner and limits automatic retries to two source attempts.",
-  "performance": "Faster TMDB-to-IMDb lookup before querying stream providers."
+  "notes": "Remembers a stream that played on this device and moves failed links down.",
+  "features": "Player settings show the current source. A failed startup prefers another provider.",
+  "fixes": "Startup stops after at most three attempts and shows a clear retry state.",
+  "performance": "Parallel stream lookups without a manifest round trip and cached public Home catalog."
 }

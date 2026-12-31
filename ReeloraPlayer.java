@@ -202,7 +202,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         if(info.optBoolean("alternate"))labels.add("Switch stream");
         if(info.optBoolean("next"))labels.add("Next episode");
         handler.removeCallbacks(hide);
-        picker=new AlertDialog.Builder(getContext()).setTitle("Playback settings")
+        picker=new AlertDialog.Builder(getContext()).setTitle(info.optString("source","").isEmpty()?"Playback settings":"Source · "+info.optString("source"))
             .setItems(labels.toArray(new String[0]),(d,i)->{
                 String item=labels.get(i);
                 if(item.equals("Download")) events.send("download",position);
@@ -271,6 +271,8 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(4500)
+            .setReadTimeoutMs(8000)
             .setDefaultRequestProperties(headers);
         player = new ExoPlayer.Builder(getContext())
             .setMediaSourceFactory(new DefaultMediaSourceFactory(http)).build();
@@ -282,7 +284,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         player.setMediaItem(MediaItem.fromUri(uri), resume > 0 ? resume : C.TIME_UNSET);
         player.prepare();
         player.play();
-        handler.postDelayed(timeout,12000);
+        handler.postDelayed(timeout,9000);
         handler.post(tick);
     }
 
