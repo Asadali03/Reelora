@@ -4,13 +4,13 @@ Reelora is an Android media player for movies and series. Browse a catalog, open
 
 **[Download Reelora for Android](https://github.com/Asadali03/Reelora/releases/latest/download/Reelora.apk)** · [All releases](https://github.com/Asadali03/Reelora/releases) · [Source ZIP](https://github.com/Asadali03/Reelora/releases/latest/download/Reelora-source.zip)
 
-**Android 10 or newer** · Version 2.0 (build 12) · Public beta
+**Android 10 or newer** · Version 2.2 (build 14) · Public beta
 
 <img src="Reelora-preview.png" width="285" alt="Reelora home screen with a featured movie, Play and My list controls, and a row of popular movies">
 
-## Update to 2.0
+## Update to 2.2
 
-Already have Reelora 1.4 through 1.9? Download **Reelora.apk** and install it without uninstalling the old version. Version 2.0 uses the same package name and signing key as 1.4 through 1.9, so Android installs it as an update and keeps your profiles, My list, settings, reminders and watch progress on the device. If Android asks, tap **Update** (or **Install**).
+Already have Reelora 1.4 through 1.9? Download **Reelora.apk** and install it without uninstalling the old version. Version 2.2 uses the same package name and signing key as 1.4 through 1.9, so Android installs it as an update and keeps your profiles, My list, settings, reminders and watch progress on the device. If Android asks, tap **Update** (or **Install**).
 
 You can also open **Settings → About → Check for updates** inside the app to see whether a newer release is available.
 
@@ -84,4 +84,5 @@ The website and API are hosted at https://reelora-web.vercel.app. Android 2.0 us
 ## Hosted web app
 
 The website and API are hosted at https://reelora-web.vercel.app. Android 2.0 uses this HTTPS API for catalog, search, metadata, and stream discovery. Private configuration is stored as Vercel environment variables. See WEB.md for local development.
+
 

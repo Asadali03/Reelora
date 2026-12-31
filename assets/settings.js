@@ -366,7 +366,7 @@ function backupData() {
     if (!key || BACKUP_SKIP.includes(key)) continue
     data[key] = localStorage.getItem(key)
   }
-  return JSON.stringify({ app: 'Reelora', version: '2.1', exported: new Date().toISOString(), data }, null, 1)
+  return JSON.stringify({ app: 'Reelora', version: '2.2', exported: new Date().toISOString(), data }, null, 1)
 }
 function restoreData(text) {
   const parsed = JSON.parse(text)
@@ -461,7 +461,7 @@ function renderSettingsHub() {
   const brand = el('div', footer, '', 'brand')
   brand.append(svgIcon('Play'))
   brand.append(document.createTextNode('REELORA'))
-  el('small', footer, 'Reelora · Version 2.1 (13)')
+  el('small', footer, 'Reelora · Version 2.2 (14)')
   el('small', footer, tr({ en:'Made with ❤ by Asadali03', hi:'Asadali03 द्वारा ❤ से बनाया गया', ur:'Asadali03 کی طرف سے ❤ کے ساتھ' }))
 }
 
@@ -1026,17 +1026,17 @@ function pageAdvanced() {
   const info = el('section', main, '', 'set-card')
   infoRow(info, 'Player engine', 'AndroidX Media3 1.4.1 (ExoPlayer)')
   infoRow(info, 'Storage used', formatBytes(storageSize()))
-  infoRow(info, 'App version', '2.1 (build 13)')
+  infoRow(info, 'App version', '2.2 (build 14)')
 }
 
 /* ---------- About ---------- */
-const APP_VERSION = '2.1'
+const APP_VERSION = '2.2'
 function pageAbout() {
   pageTitle(tr(SECTIONS[11].t))
   const card = el('section', main, '', 'set-card about-card')
   el('div', card, '▶', 'app-icon')
   el('h2', card, 'Reelora')
-  el('p', card, 'Version ' + APP_VERSION + ' · build 13', 'set-hint')
+  el('p', card, 'Version ' + APP_VERSION + ' · build 14', 'set-hint')
   el('p', card, 'An Android media player for movies and series with one-tap playback, audio and quality controls, a landscape player, watch progress and offline downloads.', 'set-hint')
   const updateHint = el('p', card, 'Updates install over your current app. Profiles, My list, settings and watch progress stay on this device.', 'set-hint')
   const updateBtn = button(card, 'Check for updates', async () => {

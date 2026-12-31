@@ -262,6 +262,7 @@ function stopSelection() {
   currentPlayback.video.pause()
   currentPlayback.video.removeAttribute('src')
   currentPlayback.video.load()
+  currentPlayback.webControls?.remove()
   currentPlayback = null
 }
 
@@ -291,6 +292,7 @@ function playbackEvent(id,event,position) {
   clearTimeout(session.timer)
   session.id=null
   session.video.hidden=true
+  if (session.webControls) session.webControls.hidden=true
   if (event==='next' && session.playNext) { session.playNext(); return }
   if (event==='alternate') { session.download.hidden=true; session.advance(true); return }
   if (event==='failed') {
@@ -344,6 +346,7 @@ function startPlayback(panel,show,episode,next,options={}) {
     position:options.startPos!==undefined ? options.startPos : (previous.episode===episode.id ? previous.position || 0 : 0)
   }
   currentPlayback=session
+  if (!window.Android?.play) session.webControls=mountBoardPlayer(panel,video,show,episode)
   const matches = personal ? [] : backendOrigin ? [null,...(!webProxy&&cnc.manifest&&supports(cnc,'stream',show.type,episode.id)?[cnc]:[])] : providers.filter(provider=>supports(provider,'stream',show.type,episode.id))
   let outstanding=matches.length
   let tries=0
@@ -375,6 +378,7 @@ function startPlayback(panel,show,episode,next,options={}) {
       return
     }
     video.hidden=false
+    if (session.webControls) session.webControls.hidden=false
     video.onloadedmetadata=()=>{
       session.duration=video.duration || 0
       if (session.position && session.position<video.duration*1000) video.currentTime=session.position/1000

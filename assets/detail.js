@@ -19,7 +19,7 @@ function openDetail(show, playNow = false, sync = null) {
   detailState.panel.hidden = true
   settingsView = null
   document.body.classList.add('detail-open')
-  $('nav').replaceChildren()
+  paintBoardNavigation(page)
   paintDetail()
   window.scrollTo(0, 0)
   loadDetailMeta()
@@ -294,7 +294,7 @@ function paintDetail() {
     view.querySelector(selector)?.scrollIntoView({behavior:'smooth',block:'start'})
   })
   section('Details','.board-synopsis,.facts').classList.add('selected')
-  if(show.type==='series')section('Episodes','.episode-card,.season-pills')
+  if(show.type==='series')section('Episodes','.episode-list,.season-bar')
   if((meta.trailers||meta.trailerStreams||[]).length) section('Trailers','.trailer-rail')
   section('More Like This','.board-related')
   /* Cast */
@@ -388,7 +388,7 @@ function renderDetailEpisodes(view, st) {
   const show = st.show
   const single = episodes.length === 1 && (show.type === 'movie' || show.type === 'tv' || !episodes[0].season)
   if (single) return
-  el('h2', view, 'Episodes')
+  el('h2', view, 'Episode Previews')
   const seasons = [...new Set(episodes.map(ep => ep.season).filter(season => season != null))]
   if (seasons.length > 1) {
     const bar = el('div', view, '', 'season-bar')
@@ -425,7 +425,7 @@ function renderDetailEpisodes(view, st) {
     button(tools, st.current && st.current.id === ep.id ? 'Playing' : 'Play', (event) => {
       event.stopPropagation()
       playEpisode(ep)
-    }, 'secondary')
+    }, 'secondary','Play')
     if (ep.url) {
       const index = Number(ep.id)
       button(tools, 'Download', (event) => {

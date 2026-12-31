@@ -2,6 +2,22 @@ let homeCategory='For You'
 let heroIndex=0
 let alphabetical=false
 
+function syncBoardAvatar(){
+  const avatar=document.getElementById('profileShortcut')
+  if(!avatar)return
+  avatar.textContent=activeProfile().emoji||'•'
+  avatar.onclick=()=>render('Profile')
+}
+function paintBoardNavigation(current){
+  const nav=$('nav')
+  nav.replaceChildren()
+  for(const [label,tab] of [['Home','Home'],['Explore','Search'],['Library','Library'],['Profile','Profile']]){
+    const active=current===tab||(current==='Downloads'&&tab==='Library')
+    const b=button(nav,label,()=>{if(currentPlayback)stopSelection();render(tab)},active?'active':'',tab)
+    if(active)b.setAttribute('aria-current','page')
+  }
+}
+
 function matchesGenre(show,genre){
   if(!genre||genre==='All')return true
   const normalize=value=>String(value||'').toLowerCase().replace(/[^a-z]/g,'').replace('sciencefiction','scifi')
@@ -72,7 +88,9 @@ function paintBoardHome(list){
       })
     }
     if(pref('homeContinue'))boardShelf(main,'Continue Watching',continueWatching(visible),{wide:true,resume:true})
-    boardShelf(main,'Top 10 This Week',visible.slice(0,10),{rank:true})
+    boardShelf(main,'Top 10',visible.slice(0,10),{rank:true})
+    const trending=hostedRows.find(([name])=>/trending/i.test(name))
+    if(trending&&homeCategory==='For You')boardShelf(main,'Trending Now',trending[1])
     const newest=visible.filter(item=>Number.parseInt(item.year,10)>=new Date().getFullYear()-1)
     boardShelf(main,'New Releases',newest)
     boardShelf(main,'Popular Movies',visible.filter(item=>item.type==='movie'))
@@ -81,7 +99,7 @@ function paintBoardHome(list){
     boardShelf(main,'Critically Acclaimed',visible.filter(item=>Number(item.rating)>=8))
     if(backendOrigin){
       const ids=new Set(visible.map(item=>item.id))
-      for(const [title,items] of hostedRows)boardShelf(main,title,items.filter(item=>homeCategory==='For You'||ids.has(item.id)))
+      for(const [title,items] of hostedRows.filter(([title])=>title!==trending?.[0]))boardShelf(main,title,items.filter(item=>homeCategory==='For You'||ids.has(item.id)))
       if(homeCategory==='For You')boardShelf(main,'Asian / Drama',asianTitles)
     }
   }
@@ -114,6 +132,12 @@ function paintBoardLibrary(list,downloads){
   for(const show of items){
     const line=row(main,show.title,summary(show),()=>details(show,false),show)
     line.classList.add('board-library-row')
+    const watch=read(watchKey(show))
+    if(watch.duration>0){
+      const progress=el('progress',line.querySelector('small').parentElement,'','board-list-progress')
+      progress.max=watch.duration*1000
+      progress.value=Math.min(progress.max,watch.position||0)
+    }
     button(line,'',()=>details(show,true),'board-round','Play')
     const remove=button(line,'×',()=>{
       saved=saved.filter(title=>title!==show.title);write('saved',saved);render('Library')
@@ -145,4 +169,76 @@ function paintBoardProfile(list){
     el('span',line,'›')
   }
   boardShelf(main,'Continue Watching',continueWatching(list),{wide:true,resume:true})
+}
+
+function mountBoardPlayer(panel,video,show,episode){
+  const shell=el('section',panel,'','board-player')
+  shell.hidden=true
+  shell.append(video)
+  video.controls=false
+  const tools=el('div',shell,'','board-player-tools')
+  const heading=el('div',tools,'','board-player-title')
+  el('b',heading,[show.title,episode.label].filter((value,i,a)=>value&&a.indexOf(value)===i).join(' · '))
+  button(heading,'⛶',()=>document.fullscreenElement?document.exitFullscreen().catch(()=>{}):shell.requestFullscreen?.().catch(()=>{})).setAttribute('aria-label','Fullscreen')
+  const middle=el('div',tools,'','board-player-center')
+  const seekBy=n=>{if(Number.isFinite(video.duration))video.currentTime=Math.max(0,Math.min(video.duration,video.currentTime+n))}
+  button(middle,'↶ 10',()=>seekBy(-10)).setAttribute('aria-label','Back 10 seconds')
+  const play=button(middle,'▶',()=>video.paused?video.play().catch(()=>{}):video.pause(),'board-player-toggle')
+  play.setAttribute('aria-label','Play or pause')
+  button(middle,'10 ↷',()=>seekBy(10)).setAttribute('aria-label','Forward 10 seconds')
+  const bottom=el('div',tools,'','board-player-bottom')
+  const timeRow=el('div',bottom,'','board-player-time')
+  const current=el('small',timeRow,'0:00')
+  const seek=el('input',timeRow)
+  seek.type='range';seek.step='0.1';seek.min=0;seek.max=0;seek.value=0
+  seek.setAttribute('aria-label','Seek')
+  seek.oninput=()=>{if(Number.isFinite(video.duration))video.currentTime=Number(seek.value)}
+  const duration=el('small',timeRow,'–:–')
+  const clock=n=>Number.isFinite(n)?Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0'):'–:–'
+  const sync=()=>{
+    current.textContent=clock(video.currentTime)
+    duration.textContent=clock(video.duration)
+    seek.max=Number.isFinite(video.duration)?video.duration:0
+    seek.value=video.currentTime
+    play.textContent=video.paused?'▶':'Ⅱ'
+  }
+  for(const event of ['timeupdate','durationchange','play','pause'])video.addEventListener(event,sync)
+  const panelButtons=el('div',bottom,'','board-player-buttons')
+  const sheet=el('dialog',shell,'','board-player-sheet')
+  function options(title,items){
+    sheet.replaceChildren()
+    const head=el('div',sheet,'','board-head')
+    el('h2',head,title)
+    button(head,'×',()=>sheet.close()).setAttribute('aria-label','Close')
+    if(!items.length)el('p',sheet,'No tracks exposed by this stream and browser.')
+    for(const [name,selected,action] of items){
+      button(sheet,(selected?'◉  ':'○  ')+name,()=>{action();sheet.close()},selected?'secondary':'')
+    }
+    if(!sheet.open)sheet.showModal()
+  }
+  button(panelButtons,'Subtitles',()=>{
+    const tracks=Array.from(video.textTracks)
+    options('Subtitles',[['Off',tracks.every(t=>t.mode!=='showing'),()=>tracks.forEach(t=>t.mode='disabled')],
+      ...tracks.map((t,i)=>[t.label||t.language||'Track '+(i+1),t.mode==='showing',()=>tracks.forEach(x=>x.mode=x===t?'showing':'disabled')])])
+  })
+  button(panelButtons,'Playback Speed',()=>options('Playback Speed',[.5,.75,1,1.25,1.5,2].map(n=>[n+'×',video.playbackRate===n,()=>video.playbackRate=n])))
+  button(panelButtons,'Video Quality',()=>options('Video Quality',[[video.videoHeight?video.videoHeight+'p · Source':'Source quality',true,()=>{}]]))
+  const lock=button(panelButtons,'Screen Lock',()=>{
+    shell.classList.toggle('locked')
+    lock.textContent=shell.classList.contains('locked')?'Unlock':'Screen Lock'
+  })
+  lock.classList.add('board-lock')
+  button(panelButtons,'Audio & Language',()=>{
+    const tracks=Array.from(video.audioTracks||[])
+    options('Audio & Language',tracks.map((t,i)=>[t.label||t.language||'Track '+(i+1),t.enabled,()=>tracks.forEach(x=>x.enabled=x===t)]))
+  })
+  let hideTimer
+  function reveal(){
+    clearTimeout(hideTimer)
+    shell.classList.remove('quiet')
+    hideTimer=setTimeout(()=>{if(shell.isConnected&&!video.paused&&!sheet.open&&!shell.matches(':focus-within'))shell.classList.add('quiet')},3400)
+  }
+  for(const event of ['pointermove','pointerdown','focusin'])shell.addEventListener(event,reveal)
+  video.addEventListener('play',reveal)
+  return shell
 }

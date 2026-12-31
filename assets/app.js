@@ -248,10 +248,8 @@ function render(next) {
   main.replaceChildren()
   $('nav').replaceChildren()
   try { localStorage.setItem('reelora:lastPage', page) } catch {}
-  const tabs = [['Home','Home'],['Explore','Search'],['Library','Library'],['Profile','Profile']]
-  for (const [label, tab] of tabs) {
-    button($('nav'),label,()=>render(tab),page===tab?'active':'',tab)
-  }
+  paintBoardNavigation(page)
+  syncBoardAvatar()
   main.dataset.screen=page
   const list=titles()
   if(page==='Home'){paintBoardHome(list);return}

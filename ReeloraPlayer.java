@@ -45,6 +45,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
     private final ImageButton playPause;
     private final SeekBar seek;
     private final TextView clock;
+    private final TextView durationClock;
     private final Runnable timeout = this::fail;
     private final Runnable hide = () -> hideControls();
     private ExoPlayer player;
@@ -85,29 +86,20 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
             if (overlay.isShown()) hideControls();
             else showControls();
         });
-        overlay.setBackgroundColor(0x55000000);
+        overlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xd0080811,0x33080811,0x00080811,0xde080811}));
         TextView title = new TextView(getContext());
         title.setText(info.optString("title"));
-        title.setGravity(Gravity.CENTER);
+        title.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        title.setTypeface(null,android.graphics.Typeface.BOLD);
         title.setTextColor(0xffffffff);
         title.setSingleLine();
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         FrameLayout.LayoutParams heading = new FrameLayout.LayoutParams(-1,dp(48),Gravity.TOP);
-        heading.setMargins(dp(100),0,dp(100),0);
+        heading.setMargins(dp(65),0,dp(130),0);
         overlay.addView(title,heading);
         overlay.addView(control("←",v->dismiss()),anchored(Gravity.TOP|Gravity.START));
-        overlay.addView(control("↓ Download",v->events.send("download",position)),anchored(Gravity.TOP|Gravity.END));
-        Button video = control("Video On",v->{
-            if(!started)return;
-            boolean off=!player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO);
-            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,off).build());
-            surface.setVisibility(off?View.INVISIBLE:View.VISIBLE);
-            ((Button)v).setText(off?"Video Off":"Video On");
-        });
-        FrameLayout.LayoutParams vp=anchored(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-        vp.topMargin=dp(46);
-        overlay.addView(video,vp);
+        overlay.addView(control("⚙",v->openPlayerMenu(info)),anchored(Gravity.TOP|Gravity.END));
         for(int direction:new int[]{-1,1}){
             Button skip=control(direction<0?"↶ 10":"10 ↷",v->{
                 if(player.isCurrentMediaItemSeekable()) player.seekTo(Math.max(0,player.getCurrentPosition()+direction*10000L));
@@ -115,27 +107,10 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
             });
             skip.setTextSize(21);
             FrameLayout.LayoutParams sp=anchored(Gravity.CENTER);
-            sp.leftMargin=direction*dp(70);
+            sp.leftMargin=direction*dp(105);
             sp.rightMargin=-sp.leftMargin;
             overlay.addView(skip,sp);
         }
-        SeekBar light=new SeekBar(getContext());
-        light.setContentDescription("Brightness");
-        light.setMax(100);
-        light.setProgress(50);
-        light.setRotation(-90);
-        light.setProgressTintList(ColorStateList.valueOf(0xffffffff));
-        light.setThumbTintList(ColorStateList.valueOf(0xffffffff));
-        light.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onStartTrackingTouch(SeekBar v){handler.removeCallbacks(hide);}
-            public void onStopTrackingTouch(SeekBar v){showControls();}
-            public void onProgressChanged(SeekBar v,int n,boolean user){
-                WindowManager.LayoutParams params=getWindow().getAttributes();
-                params.screenBrightness=Math.max(.03f,n/100f);
-                getWindow().setAttributes(params);
-            }
-        });
-        overlay.addView(light,new FrameLayout.LayoutParams(dp(112),dp(44),Gravity.START|Gravity.CENTER_VERTICAL));
         LinearLayout actions=new LinearLayout(getContext());
         overlay.addView(actions,new FrameLayout.LayoutParams(-1,dp(48),Gravity.BOTTOM));
         Button speed=control("Playback Speed",v->{
@@ -159,17 +134,11 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
             ((Button)v).setText(locked?"Unlock":"Screen Lock");
             showControls();
         });
-        language=control("Audio",v->choose(C.TRACK_TYPE_AUDIO));
+        language=control("Audio & Language",v->choose(C.TRACK_TYPE_AUDIO));
         subtitles=control("Subtitles",v->choose(C.TRACK_TYPE_TEXT));
-        quality=control("Quality",v->choose(C.TRACK_TYPE_VIDEO));
+        quality=control("Video Quality",v->choose(C.TRACK_TYPE_VIDEO));
         for(Button b:new Button[]{subtitles,speed,quality,lock,language})
             actions.addView(b,new LinearLayout.LayoutParams(0,-1,1));
-        LinearLayout extra = new LinearLayout(getContext());
-        if(info.optBoolean("alternate")) extra.addView(control("Switch stream",v->{result="alternate";dismiss();}));
-        if(info.optBoolean("next")) extra.addView(control("Next ▶",v->{result="next";dismiss();}));
-        FrameLayout.LayoutParams extraPosition=anchored(Gravity.BOTTOM|Gravity.END);
-        extraPosition.bottomMargin=dp(100);
-        overlay.addView(extra,extraPosition);
         LinearLayout bar = new LinearLayout(getContext());
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(0x00000000);
@@ -209,17 +178,61 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
                 showControls();
             }
         });
-        bar.addView(seek, new LinearLayout.LayoutParams(0,dp(48),1));
         clock = new TextView(getContext());
         clock.setTextColor(0xffffffff);
         clock.setTextSize(12);
         bar.addView(clock);
+        bar.addView(seek, new LinearLayout.LayoutParams(0,dp(48),1));
+        durationClock=new TextView(getContext());
+        durationClock.setTextColor(0xfff5f2ff);
+        durationClock.setTextSize(12);
+        bar.addView(durationClock);
         FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
         bp.bottomMargin=dp(48);
         overlay.addView(bar,bp);
         screen.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
             if (player != null && !released) fit(player.getVideoSize());
         });
+    }
+
+    private void openPlayerMenu(org.json.JSONObject info) {
+        ArrayList<String> labels=new ArrayList<>();
+        labels.add("Download");
+        labels.add("Brightness");
+        if(info.optBoolean("alternate"))labels.add("Switch stream");
+        if(info.optBoolean("next"))labels.add("Next episode");
+        handler.removeCallbacks(hide);
+        picker=new AlertDialog.Builder(getContext()).setTitle("Playback settings")
+            .setItems(labels.toArray(new String[0]),(d,i)->{
+                String item=labels.get(i);
+                if(item.equals("Download")) events.send("download",position);
+                else if(item.equals("Brightness")) brightness();
+                else {result=item.equals("Switch stream")?"alternate":"next";dismiss();}
+            }).setNegativeButton("Close",null).create();
+        picker.setOnDismissListener(d->{if(!released)showControls();});
+        picker.show();
+        picker.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xff18152b));
+    }
+
+    private void brightness() {
+        SeekBar slider=new SeekBar(getContext());
+        slider.setMax(100);
+        float value=getWindow().getAttributes().screenBrightness;
+        slider.setProgress(value<0?50:Math.round(value*100));
+        slider.setProgressTintList(ColorStateList.valueOf(0xff8947f5));
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar v){}
+            public void onStopTrackingTouch(SeekBar v){}
+            public void onProgressChanged(SeekBar v,int n,boolean user){
+                WindowManager.LayoutParams params=getWindow().getAttributes();
+                params.screenBrightness=Math.max(.03f,n/100f);
+                getWindow().setAttributes(params);
+            }
+        });
+        picker=new AlertDialog.Builder(getContext()).setTitle("Brightness").setView(slider)
+            .setPositiveButton("Done",null).create();
+        picker.setOnDismissListener(d->{if(!released)showControls();});
+        picker.show();
     }
 
     private int dp(int value) {
@@ -325,7 +338,8 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
             if (!dragging) {
                 seek.setEnabled(duration > 0 && player.isCurrentMediaItemSeekable());
                 if (duration > 0) seek.setProgress((int)(now * 10000 / duration));
-                clock.setText(duration > 0 ? time(now)+" / "+time(duration) : time(now));
+                clock.setText(time(now));
+                durationClock.setText(duration>0?time(duration):"–:–");
             }
             updateLabels();
             handler.postDelayed(this,1000);
