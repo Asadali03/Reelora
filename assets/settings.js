@@ -365,7 +365,7 @@ function backupData() {
     if (!key || BACKUP_SKIP.includes(key)) continue
     data[key] = localStorage.getItem(key)
   }
-  return JSON.stringify({ app: 'Reelora', version: '1.6', exported: new Date().toISOString(), data }, null, 1)
+  return JSON.stringify({ app: 'Reelora', version: '1.7', exported: new Date().toISOString(), data }, null, 1)
 }
 function restoreData(text) {
   const parsed = JSON.parse(text)
@@ -460,7 +460,7 @@ function renderSettingsHub() {
   const brand = el('div', footer, '', 'brand')
   brand.append(svgIcon('Play'))
   brand.append(document.createTextNode('REELORA'))
-  el('small', footer, 'Reelora · Version 1.6 (8)')
+  el('small', footer, 'Reelora · Version 1.7 (9)')
   el('small', footer, tr({ en:'Made with ❤ by Asadali03', hi:'Asadali03 द्वारा ❤ से बनाया गया', ur:'Asadali03 کی طرف سے ❤ کے ساتھ' }))
 }
 
@@ -962,6 +962,13 @@ function checkReminders() {
 function pageNotifications() {
   pageTitle(tr(SECTIONS[9].t))
   const card = el('section', main, '', 'set-card')
+  if (window.Android?.releaseAlerts) {
+    const alerts = button(card,'Background update alerts',()=>Android.setReleaseAlerts(!Android.releaseAlerts()),'secondary')
+    alerts.id='releaseAlerts'
+    window.reelUpdates.alertsChanged()
+    el('p',card,'Android checks periodically. For instant push, subscribe to the public ntfy channel and allow notifications in ntfy. Open Reelora to verify releases.', 'set-hint')
+    button(card,'Subscribe to push via ntfy',()=>Android.subscribeUpdates(),'secondary')
+  }
   toggleRow(card, 'Episode release alerts', 'Remind me on upcoming episodes and alert when they release', 'alerts', enabled => {
     if (enabled) {
       checkReminders()
@@ -1018,55 +1025,24 @@ function pageAdvanced() {
   const info = el('section', main, '', 'set-card')
   infoRow(info, 'Player engine', 'AndroidX Media3 1.4.1 (ExoPlayer)')
   infoRow(info, 'Storage used', formatBytes(storageSize()))
-  infoRow(info, 'App version', '1.6 (build 8)')
+  infoRow(info, 'App version', '1.7 (build 9)')
 }
 
 /* ---------- About ---------- */
-const APP_VERSION = '1.6'
-const RELEASES_API = 'https://api.github.com/repos/Asadali03/Reelora/releases/latest'
-const LATEST_APK = 'https://github.com/Asadali03/Reelora/releases/latest/download/Reelora.apk'
-
-function versionParts(value) {
-  const match = String(value || '').match(/(\d+)(?:\.(\d+))?/)
-  return match ? [Number(match[1]), Number(match[2] || 0)] : [0, 0]
-}
-function isNewerVersion(remote, local) {
-  const next = versionParts(remote), current = versionParts(local)
-  return next[0] > current[0] || (next[0] === current[0] && next[1] > current[1])
-}
+const APP_VERSION = '1.7'
 function pageAbout() {
   pageTitle(tr(SECTIONS[11].t))
   const card = el('section', main, '', 'set-card about-card')
   el('div', card, '▶', 'app-icon')
   el('h2', card, 'Reelora')
-  el('p', card, 'Version ' + APP_VERSION + ' · build 7', 'set-hint')
+  el('p', card, 'Version ' + APP_VERSION + ' · build 9', 'set-hint')
   el('p', card, 'An Android media player for movies and series with one-tap playback, audio and quality controls, a landscape player, watch progress and offline downloads.', 'set-hint')
   const updateHint = el('p', card, 'Updates install over your current app. Profiles, My list, settings and watch progress stay on this device.', 'set-hint')
   const updateBtn = button(card, 'Check for updates', async () => {
     updateBtn.disabled = true
     updateBtn.textContent = 'Checking…'
     updateBtn.setAttribute('aria-label', 'Checking for updates')
-    try {
-      const response = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
-      if (!response.ok) throw Error()
-      const release = await response.json()
-      const tag = String(release.tag_name || release.name || '').trim()
-      if (isNewerVersion(tag, APP_VERSION)) {
-        const asset = Array.isArray(release.assets) ? release.assets.find(item => item && item.name === 'Reelora.apk') : null
-        const link = asset && valid(asset.browser_download_url) ? asset.browser_download_url : LATEST_APK
-        updateHint.textContent = 'Update available: ' + tag + ' — you have v' + APP_VERSION + '. Download it, open the file and tap Install. Your data stays on this device.'
-        updateBtn.textContent = 'Download ' + tag
-        updateBtn.setAttribute('aria-label', 'Download ' + tag)
-        updateBtn.onclick = () => openExternal(link)
-        updateBtn.disabled = false
-        notify('Update available: ' + tag)
-        return
-      }
-      updateHint.textContent = 'You are on the latest version (v' + APP_VERSION + ').'
-      notify('Reelora is up to date (v' + APP_VERSION + ')')
-    } catch {
-      updateHint.textContent = 'Could not check for updates right now. Check your internet connection, or open the latest release on GitHub.'
-    }
+    updateHint.textContent = await window.reelUpdates.check(true)
     updateBtn.textContent = 'Check for updates'
     updateBtn.setAttribute('aria-label', 'Check for updates')
     updateBtn.disabled = false

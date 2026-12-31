@@ -308,6 +308,9 @@ function render(next) {
   button(main,'Sources',()=>openSettings('discovery'),'secondary','Sources')
 }
 function back() {
+  const releaseInfo=document.getElementById('releaseInfo')
+  if(releaseInfo?.open){releaseInfo.close();return true}
+  if(window.reelUpdates?.blocked())return false
   if (modal.open) { modal.close(); return true }
   if (settingsView) return settingsBack()
   if (detailState) return closeDetail()

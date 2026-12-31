@@ -1,0 +1,17 @@
+#releaseBar{position:sticky;top:6px;z-index:1000;color:#f5f2ff;background:linear-gradient(110deg,#29174b,#100d21);border:1px solid #7044ab;border-radius:16px;padding:10px;box-shadow:0 8px 28px #03010866}
+#releaseBar[hidden]{display:none}
+.releaseRow{display:flex;align-items:center;gap:4px}
+.releaseIcon{font:bold 23px Arial;color:#ca9aff;margin:0 5px}
+.releaseLabel{flex:1;font-size:14px}
+#releaseBar small{display:block;color:#d5c9e8;font-size:12px;line-height:1.5}
+#releaseBar button{min-width:32px;font-size:21px}
+#releaseBar .releaseAction,#releaseInfo .releaseAction{background:linear-gradient(130deg,#9142ec,#6625d4);padding:0 12px;border-radius:10px;font:bold 14px Arial;color:white}
+#releaseBar.required{position:fixed;inset:0;top:0;border:0;border-radius:0;padding:8vw 5vw;background:#080811;overflow:auto}
+.releaseGate{overflow:hidden}
+#releaseBar.required .releaseRow{background:#18152b;padding:16px;border-radius:18px;margin-bottom:14px}
+#releaseBar.required>button{font-size:14px;color:#cfafff}
+#releaseInfo{width:min(430px,92vw);max-height:86vh;color:#f5f2ff;background:#18152b;border:1px solid #6946a0;border-radius:20px;padding:22px;overflow:auto}
+#releaseInfo p{white-space:pre-line;color:#d1c7ea;overflow-wrap:anywhere}
+#releaseInfo button{width:100%}
+#releaseInfo::backdrop{background:#05050ddb}
+@media(max-width:365px){.releaseIcon{display:none}.releaseLabel{font-size:12px}}

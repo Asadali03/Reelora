@@ -12,7 +12,7 @@ function Invoke-BuildStep {
 $libraries = (Get-ChildItem build/libs -Filter '*.jar').FullName
 $classes = New-Item -ItemType Directory -Path "build/classes-$([guid]::NewGuid())"
 Invoke-BuildStep "$tools\aapt.exe" package -f -M AndroidManifest.xml -S res -A assets -I $jar -F build/base.apk
-Invoke-BuildStep javac '-g:source,lines' -parameters -encoding UTF-8 --release 8 -classpath "$jar;build/libs/*" -d $classes.FullName Main.java ReeloraPlayer.java
+Invoke-BuildStep javac '-g:source,lines' -parameters -encoding UTF-8 --release 8 -classpath "$jar;build/libs/*" -d $classes.FullName Main.java ReeloraPlayer.java UpdateJob.java
 Invoke-BuildStep jar cf build/code.jar -C $classes.FullName .
 Invoke-BuildStep java -Xmx1024m -cp $D8 com.android.tools.r8.D8 --thread-count 2 --min-api 29 --lib $jar --output build build/code.jar @libraries
 Push-Location build

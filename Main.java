@@ -83,6 +83,7 @@ public class Main extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == 17) updateAlerts(results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED);
         if (code == 7 && pendingNotice != null) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED)
                 showNotification(pendingNotice[0], pendingNotice[1]);
@@ -102,7 +103,7 @@ public class Main extends Activity {
     }
 
     private void viewer(int id, Uri uri, int resume, HashMap<String,String> headers, JSONObject info) {
-        if (isFinishing() || isDestroyed()) return;
+        if (updateGate || isFinishing() || isDestroyed()) return;
         if (playback != null) playback.dismiss();
         int orientation = getRequestedOrientation();
         try {
@@ -124,7 +125,52 @@ public class Main extends Activity {
         }
     }
 
+    private boolean updateGate;
+
+    @Override protected void onResume() {
+        super.onResume();
+        web.evaluateJavascript("window.reelUpdates?.resume()",null);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        web.evaluateJavascript("window.reelUpdates?.reopen()",null);
+    }
+
+    private void updateAlerts(boolean enabled) {
+        getSharedPreferences("updates",MODE_PRIVATE).edit().putBoolean("alerts",enabled).apply();
+        UpdateJob.schedule(this,enabled);
+        web.evaluateJavascript("window.reelUpdates?.alertsChanged()",null);
+    }
     public class Bridge {
+        @JavascriptInterface public long installedBuild() { return UpdateJob.installed(Main.this); }
+        @JavascriptInterface public boolean releaseAlerts() {
+            return getSharedPreferences("updates",MODE_PRIVATE).getBoolean("alerts",false)
+                && getSystemService(NotificationManager.class).areNotificationsEnabled();
+        }
+        @JavascriptInterface public void setReleaseAlerts(boolean enabled) {
+            runOnUiThread(() -> {
+                if (enabled && Build.VERSION.SDK_INT>=33 &&
+                    checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},17);
+                } else updateAlerts(enabled);
+            });
+        }
+        @JavascriptInterface public void requireUpdate(boolean required) {
+            runOnUiThread(() -> {
+                updateGate=required;
+                if (required && playback!=null) playback.dismiss();
+            });
+        }
+        @JavascriptInterface public void subscribeUpdates() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://ntfy.sh/reelora-Asadali03-releases-18c229b4")));
+                } catch (RuntimeException e) {
+                    Toast.makeText(Main.this,"No browser available",Toast.LENGTH_LONG).show();
+                }
+            });
+        }
         @JavascriptInterface public void openLink(String address) {
             try {
                 Uri uri = https(address);

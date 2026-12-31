@@ -1,0 +1,17 @@
+{
+  "version": "1.7",
+  "build": 9,
+  "minimum": 0,
+  "status": "published",
+  "mode": "optional",
+  "title": "Reelora update available",
+  "date": "2026-12-31",
+  "bytes": 2749576,
+  "url": "https://github.com/Asadali03/Reelora/releases/download/v1.7/Reelora.apk",
+  "sha256": "6ef5c5b5571bb9a8b4e2f496939688ee09582e5d7d9ffcfbb3d571d10e513a57",
+  "push": true,
+  "notes": "Check for new releases automatically when opening or returning to Reelora.",
+  "features": "Update banner, release details and opt-in alerts under Settings > Notifications.",
+  "fixes": "The About screen now reports the correct Android build.",
+  "performance": "Concurrent release checks share a single request."
+}
