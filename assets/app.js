@@ -49,6 +49,14 @@ let pending = ''
 let timer
 let discover = read('discover')
 let loading = false
+let hostedRows=[]
+let asianTitles=[]
+function fromMeta(item,type){
+  return {title:item.name,type:item.type||type,id:item.imdb_id||item.id,
+    poster:valid(item.poster)?item.poster:'',background:valid(item.background)?item.background:'',
+    description:item.description,year:item.year||item.releaseInfo,rating:item.imdbRating,genre:item.genre,episodes:[]}
+}
+
 async function refreshTitles() {
   if (loading) return
   const types = ['movie','series'].filter(type => pref(type === 'movie' ? 'sourceMovies' : 'sourceSeries'))
@@ -58,7 +66,24 @@ async function refreshTitles() {
     return
   }
   loading = true
+  if(webProxy){
+    const groups=await Promise.all(types.map(async type=>{
+      const main=await proxyRequest('catalog/'+type).catch(()=>null)
+      return {type,main}
+    }))
+    hostedRows=groups.flatMap(({type,main})=>(main?.rows||[]).map(row=>[row.name,row.items.map(item=>fromMeta(item,type))]))
+    const items=groups.flatMap(({type,main})=>(main?.metas||[]).map(item=>fromMeta(item,type)))
+    if(items.length){discover=items;try{write('discover',discover)}catch{}}
+    loading=false
+    if(!settingsView&&!detailState&&page==='Home')render(page)
+    Promise.all(types.map(type=>proxyRequest('catalog/'+type+'?section=asian').catch(()=>null))).then(data=>{
+      asianTitles=data.flatMap((r,i)=>(r?.metas||[]).map(item=>fromMeta(item,types[i])))
+      if(asianTitles.length&&!detailState&&!settingsView&&page==='Home')render(page)
+    })
+    return
+  }
   const groups = await Promise.all(types.map(async type=>{
+
     const controller = new AbortController()
     const timeout = setTimeout(()=>controller.abort(),15000)
     try {
@@ -269,7 +294,11 @@ function render(next) {
     if (pref('homeSources')) shelf('My sources',list.filter(show=>show.episodes.length))
     if (pref('sourceMovies')) shelf('Popular movies',list.filter(show=>show.type==='movie'))
     if (pref('sourceSeries')) shelf('Popular series',list.filter(show=>show.type==='series'))
-    if (pref('homeAddons')) {
+    if(webProxy){
+      for(const [name,items] of hostedRows)shelf(name,items)
+      shelf('Asian / Drama',asianTitles)
+    }
+    if (pref('homeAddons')&&!webProxy) {
       el('h2',main,'Add-on catalogs')
       for (const provider of providers.filter(item=>item.info.catalogs.length)) {
         row(main,provider.info.name,'Browse catalogs',()=>browse(provider))
@@ -295,7 +324,17 @@ function render(next) {
   const input = el('input',main)
   input.placeholder = 'Search by title'
   const results = el('section',main)
+  let queryVersion=0
+  let searchTimer
   input.oninput = () => {
+    const version=++queryVersion
+    clearTimeout(searchTimer)
+    if(webProxy&&page==='Search'&&input.value.trim())searchTimer=setTimeout(async()=>{
+      const data=await proxyRequest('search?q='+encodeURIComponent(input.value.trim())).catch(()=>null)
+      if(version!==queryVersion||!results.isConnected||!data?.metas?.length)return
+      results.replaceChildren()
+      for(const item of data.metas){const show=fromMeta(item,item.type);const line=row(results,show.title,summary(show),()=>details(show,false),show);bookmark(line,show)}
+    },280)
     results.replaceChildren()
     for (const show of titles()) {
       if (page==='Series' && show.type==='movie') continue

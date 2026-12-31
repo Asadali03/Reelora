@@ -4,3 +4,7 @@
 *.jks
 *.keystore
 *.zip
+
+.env
+.env.*
+!.env.example

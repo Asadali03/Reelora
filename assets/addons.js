@@ -1,3 +1,5 @@
+const webProxy = /^https?:$/.test(location.protocol)
+const proxyRequest = path => requestJson(location.origin + "/api/" + path)
 const providers = manifestUrls.map((manifest, index) => ({
   manifest, index, info: bundledManifests[index], status: 'Built in'
 }))
@@ -49,6 +51,7 @@ function supports(provider, kind, type, id) {
 }
 
 async function updateProvider(provider) {
+  if(webProxy){provider.status="Configured on server";return}
   if (!provider.manifest) {
     provider.status='Profile required'
     return
@@ -340,7 +343,7 @@ function startPlayback(panel,show,episode,next,options={}) {
     position:options.startPos!==undefined ? options.startPos : (previous.episode===episode.id ? previous.position || 0 : 0)
   }
   currentPlayback=session
-  const matches = personal ? [] : providers.filter(provider=>supports(provider,'stream',show.type,episode.id))
+  const matches = personal ? [] : webProxy ? [null] : providers.filter(provider=>supports(provider,'stream',show.type,episode.id))
   let outstanding=matches.length
   let tries=0
   function active() {
@@ -360,7 +363,7 @@ function startPlayback(panel,show,episode,next,options={}) {
       status.textContent='Checking availability…'
       return
     }
-    candidates.sort((a,b)=>b.tracks-a.tracks || b.score-a.score)
+    candidates.sort((a,b)=>webProxy ? a.serverRank-b.serverRank : b.tracks-a.tracks || b.score-a.score)
     const choice=candidates.shift()
     session.choice=choice
     const id=++attemptNumber
@@ -395,12 +398,14 @@ function startPlayback(panel,show,episode,next,options={}) {
   }
   if (!outstanding) return advance()
   for (const provider of matches) {
-    resource(provider,'stream',show.type,episode.id).then(data=>{
+    const streams=webProxy ? proxyRequest('stream/'+encodeURIComponent(show.type)+'/'+encodeURIComponent(episode.id)+'?lang='+encodeURIComponent(document.documentElement.lang==='hi'?'hindi':document.documentElement.lang==='ur'?'urdu':'english')) : resource(provider,'stream',show.type,episode.id)
+    streams.then(data=>{
       if (!active() || !Array.isArray(data.streams)) return
       for (const stream of data.streams) {
         const item=candidate(stream)
         if (!item || seen.has(item.url)) continue
         seen.add(item.url)
+        item.serverRank=candidates.length
         candidates.push(item)
       }
     }).catch(()=>{}).finally(()=>{
