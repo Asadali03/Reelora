@@ -12,5 +12,5 @@ export const addons = [
   ['cinemeta','catalog','CINEMETA_MANIFEST_URL','https://v3-cinemeta.strem.io/manifest.json'],
 ].map(([name,role,key,fallback],priority)=>({
   name,role,priority,timeout:6000,enabled:process.env[key+'_ENABLED']!=='false',
-  manifest:process.env[key]||fallback
+  manifest:process.env[key]?.trim()||fallback
 })).filter(a=>a.enabled&&a.manifest)

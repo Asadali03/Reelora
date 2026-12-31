@@ -40,7 +40,18 @@ async function api(url){
     const q=(url.searchParams.get('q')||'').trim().slice(0,120)
     if(!q)return {metas:[]}
     const local=[...catalogCache.values()].flatMap(x=>x.data.metas).filter(x=>x.name.toLowerCase().includes(q.toLowerCase()))
-    return {metas:distinct([...(await tmdb.search(q).catch(()=>[])),...local],listKey)}
+    const preferred=await tmdb.search(q).catch(()=>[])
+    if(preferred.length)return {metas:distinct([...preferred,...local],listKey)}
+    const fallback=await each(async a=>{
+      if(a.name!=='cinemeta')return []
+      const m=await manifest(a)
+      const searchable=(m.catalogs||[]).filter(c=>c.extra?.some(e=>e.name==='search')).slice(0,4)
+      const out=await Promise.allSettled(searchable.map(async c=>((await resource(a,'catalog',c.type,c.id,'search='+encodeURIComponent(q))).metas||[])
+        .filter(x=>x.name&&x.id&&!x.adult).map(x=>({id:x.id,type:x.type||c.type,name:x.name,poster:x.poster,
+          background:x.background,description:x.description,year:x.year||x.releaseInfo,imdbRating:x.imdbRating}))))
+      return out.flatMap(r=>r.status==='fulfilled'?r.value:[])
+    })
+    return {metas:distinct([...local,...fallback.flat()],listKey)}
   }
   if(!['movie','series'].includes(type))throw Error('Invalid media type')
   if(action==='catalog'){
@@ -81,7 +92,7 @@ async function api(url){
   }
   throw Error('Unknown endpoint')
 }
-createServer(async(req,res)=>{
+export async function handle(req,res){
   if(req.method!=='GET'){res.writeHead(405).end();return}
   try{
     const url=new URL(req.url,'http://localhost')
@@ -104,4 +115,7 @@ createServer(async(req,res)=>{
   }catch{
     res.writeHead(404,{'Content-Type':'application/json'}).end(JSON.stringify({error:'Resource unavailable'}))
   }
-}).listen(Number(process.env.PORT||4173),process.env.HOST||'127.0.0.1')
+}
+if (!process.env.VERCEL) {
+  createServer(handle).listen(Number(process.env.PORT||4173),process.env.HOST||'127.0.0.1')
+}

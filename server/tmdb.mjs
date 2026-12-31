@@ -1,5 +1,5 @@
 import {json} from './addons.mjs'
-const key=process.env.TMDB_API_KEY
+const key=process.env.TMDB_API_KEY?.trim()
 const artwork=(path,size='w780')=>path?'https://image.tmdb.org/t/p/'+size+path:''
 async function api(path,params={}){
   if(!key)throw Error('TMDB not configured')

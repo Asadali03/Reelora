@@ -1,0 +1,10 @@
+{
+  "buildCommand": "node server/build-web.mjs",
+  "outputDirectory": "public",
+  "functions": {
+    "api/reelora.mjs": { "maxDuration": 60 }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/reelora?__reelora_path=:path*" }
+  ]
+}

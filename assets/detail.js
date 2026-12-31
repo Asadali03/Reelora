@@ -144,7 +144,7 @@ async function loadDetailMeta() {
   }
   try {
     const provider = providers[show.provider] || cinemeta
-    const data = await (webProxy ? proxyRequest('meta/'+encodeURIComponent(show.type)+'/'+encodeURIComponent(show.id)) : resource(provider, 'meta', show.type, show.id))
+    const data = await (backendOrigin ? proxyRequest('meta/'+encodeURIComponent(show.type)+'/'+encodeURIComponent(show.id)).then(data=>data?.meta?data:webProxy?data:resource(provider,'meta',show.type,show.id)).catch(error=>{if(webProxy)throw error;return resource(provider,'meta',show.type,show.id)}) : resource(provider, 'meta', show.type, show.id))
     if (!data?.meta) throw Error()
     metaCache.set(cacheKey, data.meta)
     if (detailState !== st) return

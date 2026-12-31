@@ -66,7 +66,7 @@ async function refreshTitles() {
     return
   }
   loading = true
-  if(webProxy){
+  if(backendOrigin){
     const groups=await Promise.all(types.map(async type=>{
       const main=await proxyRequest('catalog/'+type).catch(()=>null)
       return {type,main}
@@ -294,7 +294,7 @@ function render(next) {
     if (pref('homeSources')) shelf('My sources',list.filter(show=>show.episodes.length))
     if (pref('sourceMovies')) shelf('Popular movies',list.filter(show=>show.type==='movie'))
     if (pref('sourceSeries')) shelf('Popular series',list.filter(show=>show.type==='series'))
-    if(webProxy){
+    if(backendOrigin){
       for(const [name,items] of hostedRows)shelf(name,items)
       shelf('Asian / Drama',asianTitles)
     }
@@ -329,7 +329,7 @@ function render(next) {
   input.oninput = () => {
     const version=++queryVersion
     clearTimeout(searchTimer)
-    if(webProxy&&page==='Search'&&input.value.trim())searchTimer=setTimeout(async()=>{
+    if(backendOrigin&&page==='Search'&&input.value.trim())searchTimer=setTimeout(async()=>{
       const data=await proxyRequest('search?q='+encodeURIComponent(input.value.trim())).catch(()=>null)
       if(version!==queryVersion||!results.isConnected||!data?.metas?.length)return
       results.replaceChildren()
