@@ -365,7 +365,7 @@ function backupData() {
     if (!key || BACKUP_SKIP.includes(key)) continue
     data[key] = localStorage.getItem(key)
   }
-  return JSON.stringify({ app: 'Reelora', version: '1.5', exported: new Date().toISOString(), data }, null, 1)
+  return JSON.stringify({ app: 'Reelora', version: '1.6', exported: new Date().toISOString(), data }, null, 1)
 }
 function restoreData(text) {
   const parsed = JSON.parse(text)
@@ -460,7 +460,7 @@ function renderSettingsHub() {
   const brand = el('div', footer, '', 'brand')
   brand.append(svgIcon('Play'))
   brand.append(document.createTextNode('REELORA'))
-  el('small', footer, 'Reelora · Version 1.5 (7)')
+  el('small', footer, 'Reelora · Version 1.6 (8)')
   el('small', footer, tr({ en:'Made with ❤ by Asadali03', hi:'Asadali03 द्वारा ❤ से बनाया गया', ur:'Asadali03 کی طرف سے ❤ کے ساتھ' }))
 }
 
@@ -1018,11 +1018,11 @@ function pageAdvanced() {
   const info = el('section', main, '', 'set-card')
   infoRow(info, 'Player engine', 'AndroidX Media3 1.4.1 (ExoPlayer)')
   infoRow(info, 'Storage used', formatBytes(storageSize()))
-  infoRow(info, 'App version', '1.5 (build 7)')
+  infoRow(info, 'App version', '1.6 (build 8)')
 }
 
 /* ---------- About ---------- */
-const APP_VERSION = '1.5'
+const APP_VERSION = '1.6'
 const RELEASES_API = 'https://api.github.com/repos/Asadali03/Reelora/releases/latest'
 const LATEST_APK = 'https://github.com/Asadali03/Reelora/releases/latest/download/Reelora.apk'
 

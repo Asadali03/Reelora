@@ -52,11 +52,13 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
     private String result = "closed";
     private int position;
     private boolean started;
+    private boolean locked;
+    private final TextView captions;
     private boolean dragging;
     private boolean released;
     private long reportedDuration = -1;
 
-    ReeloraPlayer(Activity activity, Events events) {
+    ReeloraPlayer(Activity activity, org.json.JSONObject info, Events events) {
         super(activity, android.R.style.Theme_Material_NoActionBar_Fullscreen);
         this.events = events;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -69,38 +71,109 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         spinner.setIndeterminateTintList(ColorStateList.valueOf(0xffff243d));
         screen.addView(spinner, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
+        captions = new TextView(getContext());
+        captions.setGravity(Gravity.CENTER);
+        captions.setTextColor(0xffffffff);
+        captions.setShadowLayer(5,1,1,0xff000000);
+        captions.setTextSize(19);
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
+        cp.bottomMargin=dp(32);
+        screen.addView(captions,cp);
         overlay = new FrameLayout(getContext());
         screen.addView(overlay, -1, -1);
         screen.setOnClickListener(v -> {
             if (overlay.isShown()) hideControls();
             else showControls();
         });
-        Button close = control("‹  Back", v -> dismiss());
-        overlay.addView(close, anchored(Gravity.TOP | Gravity.START));
-        Button download = control("↓  Download", v -> events.send("download", position));
-        overlay.addView(download, anchored(Gravity.TOP | Gravity.END));
-        LinearLayout side = new LinearLayout(getContext());
-        side.setOrientation(LinearLayout.VERTICAL);
-        language = control("Audio", v -> choose(C.TRACK_TYPE_AUDIO));
-        subtitles = control("Subtitles", v -> choose(C.TRACK_TYPE_TEXT));
-        quality = control("Quality", v -> choose(C.TRACK_TYPE_VIDEO));
-        side.addView(language, dp(116), dp(56));
-        LinearLayout.LayoutParams middle = new LinearLayout.LayoutParams(dp(116), dp(56));
-        middle.topMargin = dp(8);
-        side.addView(subtitles, middle);
-        LinearLayout.LayoutParams lower = new LinearLayout.LayoutParams(dp(116), dp(56));
-        lower.topMargin = dp(8);
-        side.addView(quality, lower);
-        overlay.addView(side, anchored(Gravity.CENTER_VERTICAL | Gravity.END));
-
+        overlay.setBackgroundColor(0x55000000);
+        TextView title = new TextView(getContext());
+        title.setText(info.optString("title"));
+        title.setGravity(Gravity.CENTER);
+        title.setTextColor(0xffffffff);
+        title.setSingleLine();
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        FrameLayout.LayoutParams heading = new FrameLayout.LayoutParams(-1,dp(48),Gravity.TOP);
+        heading.setMargins(dp(100),0,dp(100),0);
+        overlay.addView(title,heading);
+        overlay.addView(control("←",v->dismiss()),anchored(Gravity.TOP|Gravity.START));
+        overlay.addView(control("↓ Download",v->events.send("download",position)),anchored(Gravity.TOP|Gravity.END));
+        Button video = control("Video On",v->{
+            if(!started)return;
+            boolean off=!player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO);
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,off).build());
+            surface.setVisibility(off?View.INVISIBLE:View.VISIBLE);
+            ((Button)v).setText(off?"Video Off":"Video On");
+        });
+        FrameLayout.LayoutParams vp=anchored(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        vp.topMargin=dp(46);
+        overlay.addView(video,vp);
+        for(int direction:new int[]{-1,1}){
+            Button skip=control(direction<0?"↶ 10":"10 ↷",v->{
+                if(player.isCurrentMediaItemSeekable()) player.seekTo(Math.max(0,player.getCurrentPosition()+direction*10000L));
+                showControls();
+            });
+            skip.setTextSize(21);
+            FrameLayout.LayoutParams sp=anchored(Gravity.CENTER);
+            sp.leftMargin=direction*dp(70);
+            sp.rightMargin=-sp.leftMargin;
+            overlay.addView(skip,sp);
+        }
+        SeekBar light=new SeekBar(getContext());
+        light.setContentDescription("Brightness");
+        light.setMax(100);
+        light.setProgress(50);
+        light.setRotation(-90);
+        light.setProgressTintList(ColorStateList.valueOf(0xffffffff));
+        light.setThumbTintList(ColorStateList.valueOf(0xffffffff));
+        light.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onStartTrackingTouch(SeekBar v){handler.removeCallbacks(hide);}
+            public void onStopTrackingTouch(SeekBar v){showControls();}
+            public void onProgressChanged(SeekBar v,int n,boolean user){
+                WindowManager.LayoutParams params=getWindow().getAttributes();
+                params.screenBrightness=Math.max(.03f,n/100f);
+                getWindow().setAttributes(params);
+            }
+        });
+        overlay.addView(light,new FrameLayout.LayoutParams(dp(112),dp(44),Gravity.START|Gravity.CENTER_VERTICAL));
+        LinearLayout actions=new LinearLayout(getContext());
+        overlay.addView(actions,new FrameLayout.LayoutParams(-1,dp(48),Gravity.BOTTOM));
+        Button speed=control("Speed (1×)",v->{
+            float[] rates={0.5f,0.75f,1f,1.25f,1.5f,2f};
+            picker=new AlertDialog.Builder(getContext()).setTitle("Speed")
+                .setItems(new String[]{"0.5×","0.75×","1×","1.25×","1.5×","2×"},(d,i)->{
+                    player.setPlaybackSpeed(rates[i]);
+                    ((Button)v).setText("Speed ("+rates[i]+"×)");
+                }).show();
+        });
+        Button lock=control("Lock",v->{
+            locked=!locked;
+            for(int i=0;i<overlay.getChildCount();i++){
+                View child=overlay.getChildAt(i);
+                if(child!=actions) child.setVisibility(locked?View.INVISIBLE:View.VISIBLE);
+            }
+            for(int i=0;i<actions.getChildCount();i++){
+                View child=actions.getChildAt(i);
+                if(child!=v) child.setVisibility(locked?View.INVISIBLE:View.VISIBLE);
+            }
+            ((Button)v).setText(locked?"Unlock":"Lock");
+            showControls();
+        });
+        language=control("Audio",v->choose(C.TRACK_TYPE_AUDIO));
+        subtitles=control("Subtitles",v->choose(C.TRACK_TYPE_TEXT));
+        quality=control("Quality",v->choose(C.TRACK_TYPE_VIDEO));
+        for(Button b:new Button[]{speed,lock,quality,language,subtitles})
+            actions.addView(b,new LinearLayout.LayoutParams(0,-1,1));
+        if(info.optBoolean("alternate")) actions.addView(control("Switch stream",v->{result="alternate";dismiss();}),new LinearLayout.LayoutParams(0,-1,1));
+        if(info.optBoolean("next")) actions.addView(control("Next ▶",v->{result="next";dismiss();}),new LinearLayout.LayoutParams(0,-1,1));
         LinearLayout bar = new LinearLayout(getContext());
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(0xcc09090a);
+        bar.setBackgroundColor(0x00000000);
         bar.setPadding(dp(8),dp(4),dp(12),dp(4));
         playPause = new ImageButton(getContext());
         GradientDrawable disc = new GradientDrawable();
         disc.setShape(GradientDrawable.OVAL);
-        disc.setColor(0xaa101014);
+        disc.setColor(0x00000000);
         playPause.setBackground(disc);
         playPause.setImageTintList(ColorStateList.valueOf(0xffffffff));
         playPause.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -136,7 +209,9 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         clock.setTextColor(0xffffffff);
         clock.setTextSize(12);
         bar.addView(clock);
-        overlay.addView(bar, new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+        FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
+        bp.bottomMargin=dp(48);
+        overlay.addView(bar,bp);
         screen.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
             if (player != null && !released) fit(player.getVideoSize());
         });
@@ -156,15 +231,15 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         Button button = new Button(getContext());
         button.setAllCaps(false);
         button.setTextColor(0xffffffff);
-        button.setTextSize(14);
+        button.setTextSize(12);
         button.setText(label);
         button.setPadding(dp(6),0,dp(6),0);
         button.setMaxLines(2);
         button.setEllipsize(android.text.TextUtils.TruncateAt.END);
         GradientDrawable background = new GradientDrawable();
         background.setCornerRadius(dp(12));
-        background.setColor(0xdf151518);
-        background.setStroke(dp(1),0x88ff243d);
+        background.setColor(0x44000000);
+        button.setMinWidth(0);
         button.setBackground(background);
         button.setOnClickListener(action);
         return button;
@@ -181,6 +256,9 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
             .setDefaultRequestProperties(headers);
         player = new ExoPlayer.Builder(getContext())
             .setMediaSourceFactory(new DefaultMediaSourceFactory(http)).build();
+        String preferred=getContext().getSharedPreferences("audio",0).getString("language",Locale.getDefault().getLanguage());
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+            .setPreferredAudioLanguages(preferred,"en").build());
         player.setVideoSurfaceView(surface);
         player.addListener(this);
         player.setMediaItem(MediaItem.fromUri(uri), resume > 0 ? resume : C.TIME_UNSET);
@@ -188,6 +266,13 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         player.play();
         handler.postDelayed(timeout,15000);
         handler.post(tick);
+    }
+
+    @Override public void onCues(androidx.media3.common.text.CueGroup group) {
+        StringBuilder lines=new StringBuilder();
+        for(androidx.media3.common.text.Cue cue:group.cues)
+            if(cue.text!=null) lines.append(cue.text).append("\n");
+        captions.setText(lines.toString().trim());
     }
 
     private void fit(VideoSize size) {
@@ -300,6 +385,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
                 if (!group.isTrackSupported(index)) continue;
                 Format format = group.getTrackFormat(index);
                 String label = video ? resolution(format) : audioName(format);
+                if ("Unknown".equals(label)) label="Track "+(options.size()+1);
                 if (!video && format.label != null && !format.label.equalsIgnoreCase(label))
                     label += " · "+format.label;
                 if (!video && !text && format.channelCount > 0) label += " · "+format.channelCount+" ch";
@@ -313,6 +399,8 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
             }
         }
         if (labels.isEmpty()) return;
+        if(type==C.TRACK_TYPE_AUDIO && labels.size()==1)
+            Toast.makeText(getContext(),"Only one playable audio track in this stream",Toast.LENGTH_LONG).show();
         handler.removeCallbacks(hide);
         String heading = video ? "Video quality" : text ? "Subtitles" : "Audio language";
         picker = new AlertDialog.Builder(getContext())
@@ -323,6 +411,13 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
                 settings.clearOverridesOfType(type);
                 if (text) settings.setTrackTypeDisabled(type, choice == null);
                 if (choice != null) settings.setOverrideForType(choice);
+                if(type==C.TRACK_TYPE_AUDIO && choice!=null){
+                    String code=choice.mediaTrackGroup.getFormat(choice.trackIndices.get(0)).language;
+                    if(code!=null && !code.isEmpty() && !"und".equals(code)){
+                        settings.setPreferredAudioLanguage(code);
+                        getContext().getSharedPreferences("audio",0).edit().putString("language",code).apply();
+                    }
+                }
                 player.setTrackSelectionParameters(settings.build());
                 dialog.dismiss();
             }).setNegativeButton("Cancel",null).create();
@@ -339,7 +434,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
     }
 
     @Override public void onPlaybackStateChanged(int state) {
-        playPause.setVisibility(state == Player.STATE_BUFFERING ? View.INVISIBLE : View.VISIBLE);
+        playPause.setVisibility(locked || state == Player.STATE_BUFFERING ? View.INVISIBLE : View.VISIBLE);
         spinner.setVisibility(state == Player.STATE_BUFFERING ? View.VISIBLE : View.GONE);
         if (state == Player.STATE_ENDED) {
             result = started ? "completed" : "failed";

@@ -101,12 +101,12 @@ public class Main extends Activity {
         web.evaluateJavascript(script, null);
     }
 
-    private void viewer(int id, Uri uri, int resume, HashMap<String,String> headers) {
+    private void viewer(int id, Uri uri, int resume, HashMap<String,String> headers, JSONObject info) {
         if (isFinishing() || isDestroyed()) return;
         if (playback != null) playback.dismiss();
         int orientation = getRequestedOrientation();
         try {
-            ReeloraPlayer dialog = new ReeloraPlayer(this, (event, position) ->
+            ReeloraPlayer dialog = new ReeloraPlayer(this, info, (event, position) ->
                 playbackEvent(id, event, position));
             playback = dialog;
             dialog.setOnDismissListener(d -> {
@@ -181,7 +181,7 @@ public class Main extends Activity {
                         headers.put(name, value);
                 }
                 runOnUiThread(() -> {
-                    viewer(id, uri, resume, headers);
+                    viewer(id, uri, resume, headers, data);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> playbackEvent(id,"failed",resume));

@@ -234,7 +234,20 @@ function candidate(stream) {
   if (/x265|hevc|av1|remux|dolby.?vision/i.test(label)) score-=22
   if (/\b(cam|hdcam|telesync|trailer|sample)\b/i.test(label)) score-=100
   const downloadable = !Object.keys(headers).length && /\.(mp4|mkv|webm)$/.test(path)
-  return {url:stream.url,headers,score,downloadable}
+  const audio = [stream.audioLanguages || stream.languages || stream.language,
+    stream.title,stream.description,stream.behaviorHints?.filename,path].join(' ')
+    .replace(/_/g,' ').replace(/\b(?:subtitles?|subs?)\s*[:=-]?[^\n|]*/gi,'')
+  const names = ['english|eng|en','hindi|hin|hi','urdu|urd|ur','tamil|tam|ta',
+    'telugu|tel|te','bengali|bangla|ben|bn','malayalam|mal|ml','kannada|kan|kn',
+    'punjabi|pan|pa','marathi|mar|mr','spanish|spa|es','french|fre|fra|fr',
+    'arabic|ara|ar','korean|kor|ko','japanese|jpn|ja','chinese|zho|zh',
+    'german|deu|ger|de','russian|rus|ru','portuguese|por|pt','italian|ita|it']
+  const count = names.filter(n=>new RegExp('\\b('+n+')\\b','i').test(audio)).length
+  const explicit = audio.match(/\b(\d{1,2})\s*(?:audio tracks?|languages?)\b/i)
+  const tracks = Math.max(count,Number(explicit?.[1] || 0),
+    /\bmulti(?:[ .-]?(?:audio|lang(?:uage)?s?))?\b/i.test(audio)?3:
+    /\bdual[ .-]?audio\b/i.test(audio)?2:0)
+  return {url:stream.url,headers,score,downloadable,tracks}
 }
 
 let currentPlayback
@@ -274,6 +287,8 @@ function playbackEvent(id,event,position) {
   clearTimeout(session.timer)
   session.id=null
   session.video.hidden=true
+  if (event==='next' && session.playNext) { session.playNext(); return }
+  if (event==='alternate') { session.download.hidden=true; session.advance(true); return }
   if (event==='failed') {
     session.download.hidden=true
     session.advance()
@@ -331,10 +346,11 @@ function startPlayback(panel,show,episode,next,options={}) {
   function active() {
     return currentPlayback===session && panel.isConnected
   }
-  function advance() {
+  function advance(manual=false) {
     if (!active() || session.id) return
     clearTimeout(session.timer)
     const limit = Number(pref('maxTries')) || 6
+    if (manual) tries=0
     if (tries>=limit || (!candidates.length && !outstanding)) {
       status.textContent='Playback unavailable. Try again later.'
       retry.hidden=false
@@ -344,14 +360,14 @@ function startPlayback(panel,show,episode,next,options={}) {
       status.textContent='Checking availability…'
       return
     }
-    candidates.sort((a,b)=>b.score-a.score)
+    candidates.sort((a,b)=>b.tracks-a.tracks || b.score-a.score)
     const choice=candidates.shift()
     session.choice=choice
     const id=++attemptNumber
     session.id=id
     status.textContent=tries++ ? 'Trying another stream…' : 'Starting playback…'
     if (window.Android?.play) {
-      Android.play(id,choice.url,Math.floor(session.position),JSON.stringify(choice.headers))
+      Android.play(id,choice.url,Math.floor(session.position),JSON.stringify({...choice.headers,title:[show.title,episode.label || episode.title].filter((v,i,a)=>v && a.indexOf(v)===i).join(" · "),next:!!(next && session.playNext),alternate:!!(candidates.length || outstanding)}))
       return
     }
     video.hidden=false
@@ -393,7 +409,7 @@ function startPlayback(panel,show,episode,next,options={}) {
       if (!outstanding || tries) advance()
       else if (candidates.length && !session.timer) {
         // Allow other providers a short window to return a better match.
-        session.timer=setTimeout(advance,900)
+        session.timer=setTimeout(advance,3500)
       }
     })
   }
