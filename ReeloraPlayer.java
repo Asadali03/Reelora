@@ -68,7 +68,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         surface = new SurfaceView(getContext());
         screen.addView(surface, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
         spinner = new ProgressBar(getContext());
-        spinner.setIndeterminateTintList(ColorStateList.valueOf(0xffff243d));
+        spinner.setIndeterminateTintList(ColorStateList.valueOf(0xffaa56ff));
         screen.addView(spinner, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         captions = new TextView(getContext());
@@ -138,7 +138,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         overlay.addView(light,new FrameLayout.LayoutParams(dp(112),dp(44),Gravity.START|Gravity.CENTER_VERTICAL));
         LinearLayout actions=new LinearLayout(getContext());
         overlay.addView(actions,new FrameLayout.LayoutParams(-1,dp(48),Gravity.BOTTOM));
-        Button speed=control("Speed (1×)",v->{
+        Button speed=control("Playback Speed",v->{
             float[] rates={0.5f,0.75f,1f,1.25f,1.5f,2f};
             picker=new AlertDialog.Builder(getContext()).setTitle("Speed")
                 .setItems(new String[]{"0.5×","0.75×","1×","1.25×","1.5×","2×"},(d,i)->{
@@ -146,7 +146,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
                     ((Button)v).setText("Speed ("+rates[i]+"×)");
                 }).show();
         });
-        Button lock=control("Lock",v->{
+        Button lock=control("Screen Lock",v->{
             locked=!locked;
             for(int i=0;i<overlay.getChildCount();i++){
                 View child=overlay.getChildAt(i);
@@ -156,16 +156,20 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
                 View child=actions.getChildAt(i);
                 if(child!=v) child.setVisibility(locked?View.INVISIBLE:View.VISIBLE);
             }
-            ((Button)v).setText(locked?"Unlock":"Lock");
+            ((Button)v).setText(locked?"Unlock":"Screen Lock");
             showControls();
         });
         language=control("Audio",v->choose(C.TRACK_TYPE_AUDIO));
         subtitles=control("Subtitles",v->choose(C.TRACK_TYPE_TEXT));
         quality=control("Quality",v->choose(C.TRACK_TYPE_VIDEO));
-        for(Button b:new Button[]{speed,lock,quality,language,subtitles})
+        for(Button b:new Button[]{subtitles,speed,quality,lock,language})
             actions.addView(b,new LinearLayout.LayoutParams(0,-1,1));
-        if(info.optBoolean("alternate")) actions.addView(control("Switch stream",v->{result="alternate";dismiss();}),new LinearLayout.LayoutParams(0,-1,1));
-        if(info.optBoolean("next")) actions.addView(control("Next ▶",v->{result="next";dismiss();}),new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout extra = new LinearLayout(getContext());
+        if(info.optBoolean("alternate")) extra.addView(control("Switch stream",v->{result="alternate";dismiss();}));
+        if(info.optBoolean("next")) extra.addView(control("Next ▶",v->{result="next";dismiss();}));
+        FrameLayout.LayoutParams extraPosition=anchored(Gravity.BOTTOM|Gravity.END);
+        extraPosition.bottomMargin=dp(100);
+        overlay.addView(extra,extraPosition);
         LinearLayout bar = new LinearLayout(getContext());
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(0x00000000);
@@ -173,7 +177,8 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         playPause = new ImageButton(getContext());
         GradientDrawable disc = new GradientDrawable();
         disc.setShape(GradientDrawable.OVAL);
-        disc.setColor(0x00000000);
+        disc.setColor(0xbb23153d);
+        disc.setStroke(dp(2),0xffbb69ff);
         playPause.setBackground(disc);
         playPause.setImageTintList(ColorStateList.valueOf(0xffffffff));
         playPause.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -187,8 +192,8 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         overlay.addView(playPause, new FrameLayout.LayoutParams(dp(68),dp(68),Gravity.CENTER));
         seek = new SeekBar(getContext());
         seek.setMax(10000);
-        seek.setProgressTintList(ColorStateList.valueOf(0xffff243d));
-        seek.setThumbTintList(ColorStateList.valueOf(0xffff243d));
+        seek.setProgressTintList(ColorStateList.valueOf(0xffaa56ff));
+        seek.setThumbTintList(ColorStateList.valueOf(0xffaa56ff));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onStartTrackingTouch(SeekBar view) {
                 dragging = true;
@@ -347,7 +352,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         Format video = player.getVideoFormat();
         language.setEnabled(audio != null);
         quality.setEnabled(video != null);
-        language.setText(audio == null ? "Audio" : "Audio\n"+audioName(audio));
+        language.setText("Audio & Language");
         Format text = null;
         boolean hasText = false;
         for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
@@ -364,8 +369,8 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         for (TrackSelectionOverride override : player.getTrackSelectionParameters().overrides.values()) {
             if (override.getType() == C.TRACK_TYPE_VIDEO) automatic = false;
         }
-        quality.setText(video == null ? "Quality" :
-            "Quality\n"+(automatic ? "Auto · " : "")+resolution(video));
+        quality.setText(video == null ? "Video Quality" :
+            "Video Quality\n"+(automatic ? "Auto · " : "")+resolution(video));
     }
 
     private void choose(int type) {
@@ -402,7 +407,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
         if(type==C.TRACK_TYPE_AUDIO && labels.size()==1)
             Toast.makeText(getContext(),"Only one playable audio track in this stream",Toast.LENGTH_LONG).show();
         handler.removeCallbacks(hide);
-        String heading = video ? "Video quality" : text ? "Subtitles" : "Audio language";
+        String heading = video ? "Video quality" : text ? "Subtitles" : "Audio & Language";
         picker = new AlertDialog.Builder(getContext())
             .setTitle(heading)
             .setSingleChoiceItems(labels.toArray(new String[0]),selected,(dialog,which) -> {
@@ -423,6 +428,7 @@ final class ReeloraPlayer extends Dialog implements Player.Listener {
             }).setNegativeButton("Cancel",null).create();
         picker.setOnDismissListener(d -> { if (!released) showControls(); });
         picker.show();
+        picker.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xff18152b));
     }
 
     @Override public void onRenderedFirstFrame() {

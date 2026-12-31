@@ -1,7 +1,7 @@
 const providers = manifestUrls.map((manifest, index) => ({
   manifest, index, info: bundledManifests[index], status: 'Built in'
 }))
-const cnc = providers[1]
+const cnc = providers[0]
 if (localStorage.cncProfile) cnc.manifest = localStorage.cncProfile
 const cinemeta = {manifest:'https://v3-cinemeta.strem.io/manifest.json'}
 const requests = new Map()
@@ -67,7 +67,7 @@ async function updateProvider(provider) {
 }
 
 function addonSettings(parent) {
-  el('h2',parent,'Built-in add-ons')
+  el('h2',parent,'Personal add-ons')
   for (const provider of providers) {
     const catalogs = provider.info.catalogs
     const line = row(parent,provider.info.name,provider.status)
@@ -83,16 +83,16 @@ function addonSettings(parent) {
 }
 
 function configureProfile() {
-  popup('CNCVerse')
-  el('p',modal,'Enter your CNCVerse profile manifest. This setting is saved on this device.')
+  popup('authorized add-on')
+  el('p',modal,'Enter your authorized add-on profile manifest. This setting is saved on this device.')
   const input=el('input',modal)
   input.type='password'
-  input.placeholder='https://cncverse.dpdns.org/u/…/manifest.json'
+  input.placeholder='https://example.org/manifest.json'
   const message=el('p',modal)
   const save=button(modal,'Connect',async()=>{
     const url=input.value.trim()
-    if (!/^https:\/\/cncverse\.dpdns\.org\/u\/[\w-]+\/manifest\.json$/.test(url)) {
-      message.textContent='Enter a CNCVerse profile manifest URL.'
+    if (!valid(url) || !new URL(url).pathname.endsWith('/manifest.json')) {
+      message.textContent='Enter a authorized add-on profile manifest URL.'
       return
     }
     save.disabled=true

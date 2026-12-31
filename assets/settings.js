@@ -5,7 +5,7 @@ const REMINDERS_KEY = 'reelora:reminders'
 const TRAKT_KEY = 'reelora:trakt'
 
 const DEFAULTS = {
-  accent: 'red', theme: 'dark', lang: 'en', cardSize: 'standard',
+  accent: 'violet', theme: 'dark', lang: 'en', cardSize: 'standard',
   hero: true, homeContinue: true, homeSources: true, homeAddons: true,
   detailCast: true, detailTrailers: true, detailImages: true,
   preferHd: true, quality: 'auto', maxTries: 6,
@@ -17,12 +17,12 @@ const DEFAULTS = {
 const ACCENTS = {
   red:    { label: 'Reelora Red',  color: '#ff243d' },
   blue:   { label: 'Ocean Blue',   color: '#3793ff' },
-  violet: { label: 'Violet',       color: '#9d6bff' },
+  violet: { label: 'Violet',       color: '#8947f5' },
   green:  { label: 'Emerald',      color: '#27c27c' },
   amber:  { label: 'Amber',        color: '#ffa726' }
 }
 const THEMES = {
-  dark:     { label: 'Dark',         bg: '#080809', panel: '#101012', card: '#131316', line: '#242428' },
+  dark:     { label: 'Dark',         bg: '#080811', panel: '#18152B', card: '#18152B', line: '#242428' },
   oled:     { label: 'OLED Black',   bg: '#000000', panel: '#08080a', card: '#0c0c0f', line: '#1b1b20' },
   midnight: { label: 'Midnight',     bg: '#0b0f1a', panel: '#101624', card: '#141b2c', line: '#212b40' },
   charcoal: { label: 'Charcoal',     bg: '#141416', panel: '#1b1b1f', card: '#202025', line: '#2e2e35' }
@@ -33,6 +33,7 @@ function loadPrefs() {
   catch { return { ...DEFAULTS } }
 }
 let prefs = loadPrefs()
+if(prefs.accent==='red'&&!localStorage.purple18){prefs.accent='violet';savePrefs();localStorage.purple18='yes'}
 
 function pref(name) { return prefs[name] }
 function savePrefs() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(prefs)) }
@@ -365,7 +366,7 @@ function backupData() {
     if (!key || BACKUP_SKIP.includes(key)) continue
     data[key] = localStorage.getItem(key)
   }
-  return JSON.stringify({ app: 'Reelora', version: '1.7', exported: new Date().toISOString(), data }, null, 1)
+  return JSON.stringify({ app: 'Reelora', version: '1.8', exported: new Date().toISOString(), data }, null, 1)
 }
 function restoreData(text) {
   const parsed = JSON.parse(text)
@@ -460,7 +461,7 @@ function renderSettingsHub() {
   const brand = el('div', footer, '', 'brand')
   brand.append(svgIcon('Play'))
   brand.append(document.createTextNode('REELORA'))
-  el('small', footer, 'Reelora · Version 1.7 (9)')
+  el('small', footer, 'Reelora · Version 1.8 (10)')
   el('small', footer, tr({ en:'Made with ❤ by Asadali03', hi:'Asadali03 द्वारा ❤ से बनाया गया', ur:'Asadali03 کی طرف سے ❤ کے ساتھ' }))
 }
 
@@ -704,7 +705,7 @@ function pageIntegrations() {
   button(addonsRow, 'Manage', () => openSettings('discovery'), 'secondary')
   const metaRow = infoRow(card, 'Cinemeta metadata', 'Posters, episodes, cast and trailers')
   el('span', metaRow, 'Built in', 'pill on')
-  const cncRow = infoRow(card, 'CNCVerse profile', cnc.manifest ? 'Profile manifest connected' : 'Needs your own profile manifest')
+  const cncRow = infoRow(card, 'Authorized add-on', cnc.manifest ? 'Profile manifest connected' : 'Needs your own profile manifest')
   button(cncRow, cnc.manifest ? 'Edit' : 'Set up', () => configureProfile(), 'secondary')
   const personalRow = infoRow(card, 'Personal catalog', localStorage.address || 'Not connected')
   button(personalRow, 'Manage', () => openSettings('discovery'), 'secondary')
@@ -1025,17 +1026,17 @@ function pageAdvanced() {
   const info = el('section', main, '', 'set-card')
   infoRow(info, 'Player engine', 'AndroidX Media3 1.4.1 (ExoPlayer)')
   infoRow(info, 'Storage used', formatBytes(storageSize()))
-  infoRow(info, 'App version', '1.7 (build 9)')
+  infoRow(info, 'App version', '1.8 (build 10)')
 }
 
 /* ---------- About ---------- */
-const APP_VERSION = '1.7'
+const APP_VERSION = '1.8'
 function pageAbout() {
   pageTitle(tr(SECTIONS[11].t))
   const card = el('section', main, '', 'set-card about-card')
   el('div', card, '▶', 'app-icon')
   el('h2', card, 'Reelora')
-  el('p', card, 'Version ' + APP_VERSION + ' · build 9', 'set-hint')
+  el('p', card, 'Version ' + APP_VERSION + ' · build 10', 'set-hint')
   el('p', card, 'An Android media player for movies and series with one-tap playback, audio and quality controls, a landscape player, watch progress and offline downloads.', 'set-hint')
   const updateHint = el('p', card, 'Updates install over your current app. Profiles, My list, settings and watch progress stay on this device.', 'set-hint')
   const updateBtn = button(card, 'Check for updates', async () => {

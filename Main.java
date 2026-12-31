@@ -25,8 +25,9 @@ public class Main extends Activity {
         super.onCreate(state);
         manager = getSystemService(DownloadManager.class);
         web = new WebView(this);
-        web.setBackgroundColor(0xff080809);
+        web.setBackgroundColor(0xff080811);
         web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
@@ -93,6 +94,7 @@ public class Main extends Activity {
 
     @Override protected void onStop() {
         if (playback != null) playback.pause();
+        web.evaluateJavascript("document.querySelector('video')?.pause()", null);
         super.onStop();
     }
 
@@ -142,7 +144,30 @@ public class Main extends Activity {
         UpdateJob.schedule(this,enabled);
         web.evaluateJavascript("window.reelUpdates?.alertsChanged()",null);
     }
+
     public class Bridge {
+        @JavascriptInterface public void section(String section) {
+            if (!section.matches("home|root|profiles|discovery|notifications|about|Library|Downloads|Search|Home|party|playback|appearance")) return;
+            runOnUiThread(() -> {
+                if (updateGate) return;
+                String path = section.equals("home") ? "index.html" : "connected.html#" + section;
+                web.loadUrl("file:///android_asset/" + path);
+            });
+        }
+        @JavascriptInterface public void landscape(boolean enabled) {
+            runOnUiThread(() -> {
+                setRequestedOrientation(enabled ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                getWindow().getDecorView().setSystemUiVisibility(enabled ?
+                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : View.SYSTEM_UI_FLAG_VISIBLE);
+                if (enabled) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+        @JavascriptInterface public void shareTitle(String name) {
+            runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
+                .setType("text/plain").putExtra(Intent.EXTRA_TEXT, name + " · REELORA\nhttps://github.com/Asadali03/Reelora/releases/latest"),"Share")));
+        }
+
         @JavascriptInterface public long installedBuild() { return UpdateJob.installed(Main.this); }
         @JavascriptInterface public boolean releaseAlerts() {
             return getSharedPreferences("updates",MODE_PRIVATE).getBoolean("alerts",false)

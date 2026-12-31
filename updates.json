@@ -1,17 +1,17 @@
 {
-  "version": "1.7",
-  "build": 9,
+  "version": "1.8",
+  "build": 10,
   "minimum": 0,
   "status": "published",
   "mode": "optional",
   "title": "Reelora update available",
   "date": "2026-12-31",
-  "bytes": 2749576,
-  "url": "https://github.com/Asadali03/Reelora/releases/download/v1.7/Reelora.apk",
-  "sha256": "6ef5c5b5571bb9a8b4e2f496939688ee09582e5d7d9ffcfbb3d571d10e513a57",
+  "bytes": 8041986,
+  "url": "https://github.com/Asadali03/Reelora/releases/download/v1.8/Reelora.apk",
+  "sha256": "1fbf08c74dd58c7faeaba0b239c541968b7159055ade6509d0b1653ec629c5d4",
   "push": true,
-  "notes": "Check for new releases automatically when opening or returning to Reelora.",
-  "features": "Update banner, release details and opt-in alerts under Settings > Notifications.",
-  "fixes": "The About screen now reports the correct Android build.",
-  "performance": "Concurrent release checks share a single request."
+  "notes": "A new purple-black home, original demo film and artwork. Install over 1.7 to keep local data.",
+  "features": "Explore, Library, Profile, title pages and landscape controls with Audio & Language. Use Profile for connected settings and Library for previous saves.",
+  "fixes": "The Android package now includes the redesigned interface. Configure your own authorized source under My sources. Third-party streaming presets have been removed.",
+  "performance": "Demo artwork, film and fonts load locally."
 }

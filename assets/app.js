@@ -228,7 +228,7 @@ function render(next) {
   if (pref('navDownloads')) tabs.push('Downloads')
   if (!tabs.includes(page)) tabs.push(page)
   for (const tab of tabs) {
-    button($('nav'),navText(tab),()=>render(tab),page===tab?'active':'',tab)
+    button($('nav'),navText(tab),()=>tab==='Home'&&window.Android?.section?Android.section('home'):render(tab),page===tab?'active':'',tab)
   }
   const list = titles()
   if (page==='Home') {
@@ -314,7 +314,7 @@ function back() {
   if (modal.open) { modal.close(); return true }
   if (settingsView) return settingsBack()
   if (detailState) return closeDetail()
-  if (page!=='Home') { render('Home'); return true }
+  if(window.Android?.section){Android.section('home');return true}
   return false
 }
 icon($('#search'),'Search')
@@ -333,3 +333,8 @@ if (pref('autoRefresh')) refreshTitles()
 initParty()
 render(page)
 window.addEventListener('online',refreshTitles)
+
+$('#returnHome').onclick=()=>window.Android?.section?Android.section('home'):location.assign('index.html')
+const destination=location.hash.slice(1)
+if(['Home','Library','Search','Downloads'].includes(destination)) render(destination)
+else if(destination) openSettings(destination)

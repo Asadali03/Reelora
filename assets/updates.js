@@ -1,6 +1,6 @@
 (() => {
   const endpoint='https://raw.githubusercontent.com/Asadali03/Reelora/main/updates.json'
-  const installed=Number(window.Android?.installedBuild?.() || 9)
+  const installed=Number(window.Android?.installedBuild?.() || 10)
   const bar=document.createElement('aside')
   bar.id='releaseBar'
   bar.hidden=true
@@ -54,6 +54,8 @@
     bar.hidden=!show||(!required&&dismissed===current.build)
     bar.classList.toggle('required',required)
     document.body.classList.toggle('releaseGate',required)
+    if(required && document.getElementById('player')) exitPlayer()
+    if(document.getElementById('app'))document.getElementById('app').inert=required
     for(const node of document.querySelectorAll('header,main,nav,body>dialog:not(#releaseInfo)')){
       node.inert=required
       if(required&&node.open)node.close()
