@@ -277,7 +277,7 @@ function playbackEvent(id,event,position) {
   if (event==='duration') { session.duration=position; return }
   if (position>0) session.position=position
   if (pref('rememberPosition') && (event==='progress' || event==='playing' || event==='closed')) {
-    write(session.key,{episode:session.episode.id,position:session.position})
+    write(session.key,{episode:session.episode.id,position:session.position,duration:session.duration})
   }
   if (event==='playing') {
     clearTimeout(session.timer)

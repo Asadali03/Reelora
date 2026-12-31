@@ -1,6 +1,6 @@
 (() => {
   const endpoint='https://raw.githubusercontent.com/Asadali03/Reelora/main/updates.json'
-  const installed=Number(window.Android?.installedBuild?.() || 12)
+  const installed=Number(window.Android?.installedBuild?.() || 13)
   const bar=document.createElement('aside')
   bar.id='releaseBar'
   bar.hidden=true

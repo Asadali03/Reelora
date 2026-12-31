@@ -184,7 +184,7 @@ function receive(raw) {
 }
 function bookmark(parent, show) {
   const active = saved.includes(show.title)
-  button(parent, active ? 'Saved' : 'My list', () => {
+  button(parent, active ? 'Saved' : 'My List', () => {
     saved = active ? saved.filter(name=>name!==show.title) : saved.concat(show.title)
     write('saved',saved)
     render(page)
@@ -252,78 +252,20 @@ function render(next) {
   for (const [label, tab] of tabs) {
     button($('nav'),label,()=>render(tab),page===tab?'active':'',tab)
   }
-  if(page==='Profile') {
-    const profile=activeProfile()
-    el('h1',main,'Profile')
-    row(main,profile.emoji+' '+profile.name,'Current profile',()=>openSettings('profiles'))
-    for(const [label,view] of [['Switch profile','profiles'],['App settings','root'],['My sources','discovery'],['Notifications','notifications'],['Updates','about']])
-      row(main,label,'',()=>openSettings(view))
-    return
-  }
-  const list = titles()
-  if (page==='Home') {
-    const sources=el('div',main,'','actions');button(sources,'My sources',()=>openSettings('discovery'),'secondary','Sources');button(sources,'Downloads',()=>render('Downloads'),'secondary','Downloads')
-    if (!list.length) {
-      el('p',main,loading ? 'Loading movies and series…' : pref('sourceMovies')||pref('sourceSeries') ? 'Could not reach Cinemeta.' : 'Discovery sources are turned off in Settings.')
-      if (!loading) button(main,'Retry',refreshTitles,'primary')
-      return
-    }
-    const featured = list.find(item=>item.background) || list[0]
-    if (pref('hero')) {
-      const hero = el('div',main,'','hero')
-      artwork(hero,featured)
-      el('small',hero,summary(featured))
-      el('h1',hero,featured.title)
-      const actions = el('div',hero,'','actions')
-      button(actions,'Play',()=>details(featured,true),'primary','Play')
-      bookmark(actions,featured)
-    }
-    function shelf(title,items) {
-      if (!items.length) return
-      el('h2',main,title)
-      const rail = el('div',main,'','rail')
-      for (const show of items) {
-        const tile = el('div',rail,'','tile')
-        const card = button(tile,show.title,()=>details(show,!!pref('tapPlays')),'card')
-        artwork(card,show)
-        card.prepend(card.lastChild)
-        button(tile,'i',()=>details(show,false),'info').setAttribute('aria-label','Details for '+show.title)
-      }
-    }
-    if (pref('homeContinue')) shelf('Continue watching',continueWatching(list))
-    if (pref('homeSources')) shelf('My sources',list.filter(show=>show.episodes.length))
-    if (pref('sourceMovies')) shelf('Popular movies',list.filter(show=>show.type==='movie'))
-    if (pref('sourceSeries')) shelf('Popular series',list.filter(show=>show.type==='series'))
-    if(backendOrigin){
-      for(const [name,items] of hostedRows)shelf(name,items)
-      shelf('Asian / Drama',asianTitles)
-    }
-    if (pref('homeAddons')&&!webProxy) {
-      el('h2',main,'Add-on catalogs')
-      for (const provider of providers.filter(item=>item.info.catalogs.length)) {
-        row(main,provider.info.name,'Browse catalogs',()=>browse(provider))
-      }
-    }
-    el('p',main,'Catalog by Cinemeta','meta')
-    if (!discover.length && !loading) button(main,'Retry Cinemeta',refreshTitles,'secondary')
-    return
-  }
-  el('h1',main,page==='Series'?'All series':page==='Search'?navText('Search'):page)
-  if (page==='Downloads') {
-    el('p',main,'Phone storage / Download / Reelora')
-    button(main,'Download a full series',()=>render('Series'),'primary','Series')
-    for (const job of jobs) {
-      const line = row(main,job.title,job.folder)
-      const status = button(line,'…',()=>Android.open(job.id),'secondary')
-      status.dataset.job = job.id
-    }
-    if (!jobs.length) el('h2',main,'No downloads yet')
-    refresh()
-    return
-  }
+  main.dataset.screen=page
+  const list=titles()
+  if(page==='Home'){paintBoardHome(list);return}
+  if(page==='Profile'){paintBoardProfile(list);return}
+  if(page==='Library'||page==='Downloads'){paintBoardLibrary(list,page==='Downloads');return}
+  el('h1',main,page==='Search'?'Discover':'All series')
   const input = el('input',main)
   input.placeholder = 'Search by title'
-  const results = el('section',main)
+  const chips=el('div',main,'','board-chips')
+  let genre=''
+  const results = el('section',main,'','board-grid')
+  for(const name of ['All','Sci-Fi','Mystery','Adventure','Documentary','Drama'])button(chips,name,()=>{genre=name==='All'?'':name;paintChips();input.oninput()})
+  function paintChips(){for(const chip of chips.children)chip.classList.toggle('selected',chip.textContent===(genre||'All'))}
+  paintChips()
   let queryVersion=0
   let searchTimer
   input.oninput = () => {
@@ -333,23 +275,20 @@ function render(next) {
       const data=await proxyRequest('search?q='+encodeURIComponent(input.value.trim())).catch(()=>null)
       if(version!==queryVersion||!results.isConnected||!data?.metas?.length)return
       results.replaceChildren()
-      for(const item of data.metas){const show=fromMeta(item,item.type);const line=row(results,show.title,summary(show),()=>details(show,false),show);bookmark(line,show)}
+      for(const item of data.metas){const show=fromMeta(item,item.type);if(matchesGenre(show,genre))boardCard(results,show)}
+      if(!results.children.length)el('p',results,'No titles match this filter.')
     },280)
     results.replaceChildren()
     for (const show of titles()) {
       if (page==='Series' && show.type==='movie') continue
       if (page==='Library' && !saved.includes(show.title)) continue
       if (!show.title.toLowerCase().includes(input.value.toLowerCase())) continue
-      const count = show.episodes.length
-      const line = row(results,show.title,count ? count+' episodes' : summary(show),()=>details(show,!!pref('tapPlays')),show)
-      button(line,'i',()=>details(show,false),'info').setAttribute('aria-label','Details for '+show.title)
-      if (page==='Series' && count) button(line,'All',()=>queue(show),'secondary','Downloads')
-      else bookmark(line,show)
+      if(matchesGenre(show,genre))boardCard(results,show)
     }
     if (!results.children.length) el('p',results,'No titles here yet.')
   }
   input.oninput()
-  if (page==='Search') {input.placeholder='Search movies and series';input.focus()}
+  if (page==='Search') {input.placeholder='Search movies and series'}
   button(main,'Sources',()=>openSettings('discovery'),'secondary','Sources')
 }
 function back() {

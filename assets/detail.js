@@ -283,6 +283,20 @@ function paintDetail() {
   /* Playback panel (kept alive across repaints while playing) */
   view.append(st.panel)
 
+  const synopsis=meta.description||show.description
+  if(synopsis){
+    el('h2',view,'Synopsis')
+    el('p',view,synopsis,'board-synopsis')
+  }
+  const tabs=el('div',view,'','board-chips detail-tabs')
+  const section=(label,selector)=>button(tabs,label,()=>{
+    for(const item of tabs.children)item.classList.toggle('selected',item.textContent===label)
+    view.querySelector(selector)?.scrollIntoView({behavior:'smooth',block:'start'})
+  })
+  section('Details','.board-synopsis,.facts').classList.add('selected')
+  if(show.type==='series')section('Episodes','.episode-card,.season-pills')
+  if((meta.trailers||meta.trailerStreams||[]).length) section('Trailers','.trailer-rail')
+  section('More Like This','.board-related')
   /* Cast */
   if (pref('detailCast') && Array.isArray(meta.cast) && meta.cast.length) {
     el('h2', view, 'Cast')
@@ -346,7 +360,6 @@ function paintDetail() {
   el('h2', view, 'Details')
   const facts = el('div', view, '', 'facts')
   const rows = [
-    ['Description', meta.description || show.description || ''],
     ['Director', listOf(meta.director).join(', ')],
     ['Writer', listOf(meta.writer).join(', ')],
     ['Country', meta.country],
@@ -362,6 +375,10 @@ function paintDetail() {
     el('span', fact, Array.isArray(value) ? value.join(', ') : String(value))
   }
   if (!facts.children.length) facts.remove()
+  const related=el('section',view,'','board-related')
+  const genre=genres[0]
+  const others=titles().filter(item=>item.title!==show.title&&item.type===show.type)
+  boardShelf(related,'More Like This',others.sort((a,b)=>Number(matchesGenre(b,genre))-Number(matchesGenre(a,genre))).slice(0,12))
   if (st.failed) el('p', view, 'Some details could not be loaded right now. Check your connection and try again.', 'set-hint')
 }
 
