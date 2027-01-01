@@ -1,17 +1,17 @@
 {
-  "version": "2.4",
-  "build": 16,
+  "version": "3.0",
+  "build": 21,
   "minimum": 0,
   "status": "published",
   "mode": "optional",
-  "title": "Reelora 2.4",
-  "date": "2026-12-31",
+  "title": "Reelora 3.0",
+  "date": "2027-01-01",
   "bytes": 2811330,
-  "url": "https://github.com/Asadali03/Reelora/releases/download/v2.4/Reelora.apk",
-  "sha256": "238b0ff76ff9d99c1cf9fa18c0354de534cb0270e094c3dba8e674ec9a13901c",
+  "url": "https://github.com/Asadali03/Reelora/releases/download/v3.0/Reelora.apk",
+  "sha256": "949b8e008e991213d5db549b4bbdfa33c07db027dc2de7aa1c3007ef7405531d",
   "push": true,
-  "notes": "Remembers a stream that played on this device and moves failed links down.",
-  "features": "Player settings show the current source. A failed startup prefers another provider.",
-  "fixes": "Startup stops after at most three attempts and shows a clear retry state.",
-  "performance": "Parallel stream lookups without a manifest round trip and cached public Home catalog."
+  "notes": "Reelora 3.0, Build 21. Open Reelora.apk and choose Update to keep your saved data.",
+  "features": "Original audio selection, language controls and scoped playback for authorized sources.",
+  "fixes": "A failed source can switch to an available backup. Downloads use the official release link.",
+  "performance": "Playback startup allows extra time for a cold connection while keeping a fallback window."
 }
